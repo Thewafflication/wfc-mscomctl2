@@ -2,8 +2,7 @@
 
 **Content type:** Project requirement
 
-**Status:** Proposed (the structure is tested here; the comparison with the
-type library of the installed component is made in WFC)
+**Status:** Implemented
 
 ## Statement
 
@@ -38,3 +37,14 @@ Method: automated test.
 
 Every control requirement (REQ-0001 to REQ-0005) relies on it: "every member
 of the type library exists".
+
+## Implementation Record
+
+Verified: `TC-0001` checks the structure of the table, and
+`TC-MP0010-mscomctl2-tables-current` in WFC checks that
+`src/mscomctl2_tables.cpp` is the table generated from
+`evidence/reference/mscomct2-2.0-type-library.json`.
+
+Status set by the MP-0010 requirement triage of WFC
+(`planning/MP-0010-requirement-triage.md` in `Thewafflication/wfc`,
+2026-12-02).
