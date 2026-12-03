@@ -1,5 +1,17 @@
 # wfc-mscomctl2
 
+
+## Current compatibility status
+
+Version 0.6.1. The library has type tables for five controls with 214 members
+and 63 events. All five have evaluator implementations, but Microsoft
+reference behavior has not been probed. Flat scrollbar drawing and multiple
+MonthView months remain open.
+
+See the [completion plan](COMPLETION-PLAN.md) for milestones, increments,
+evidence and exit criteria. The plan is proposed; unchecked work and
+reference behavior are not yet verified.
+
 Windows Common Controls-2 for WFC: the native replacement for `mscomct2.ocx`
 (library MSComCtl2): **Animation**, **UpDown**, **MonthView**, **DTPicker** and
 **FlatScrollBar**.
@@ -17,9 +29,8 @@ What is here:
 - `include/wfc/mscomctl2/mscomctl2.hpp` the accessor
   `wfc::ui::mscomctl2_classes()`.
 - `include/wfc/mscomctl2/mscomctl2.inc` the behaviour of the controls for the
-  WFC evaluator: the **UpDown** so far (see
-  [COMPATIBILITY.md](COMPATIBILITY.md)); the other four are refused as
-  unsupported controls.
+  WFC evaluator: all five controls have implementations; see
+  [COMPATIBILITY.md](COMPATIBILITY.md) for their scope and known gaps.
 - `include/wfc/ocx/control_class.hpp` and `registration.hpp`, identical in every
   WFC control library (a WFC test checks the copies).
 - `VERSION` and `TARGET`: the version, stamped into `mscomct2.ocx`, and the
