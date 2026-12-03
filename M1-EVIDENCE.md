@@ -1,0 +1,35 @@
+# wfc-mscomctl2: M1 evidence inventory
+
+**Status:** In progress; source and documentation review, 2026-12-03.
+
+## Scope and evidence
+
+The target is MSCOMCT2.OCX 6.00.8177; five classes, 214 members and 63
+events are listed in [COMPATIBILITY.md](COMPATIBILITY.md). All five have WFC
+evaluator behavior. The DLL factory creates table-driven objects, with an
+UpDown range model; this is not proof of functional foreign-host controls.
+FlatScrollBar flat drawing and multiple MonthView months remain open. No
+Microsoft behavior probe is recorded.
+
+## Requirement inventory
+
+This list identifies existing records, not a claim of reference parity.
+Test IDs are those named in each record; consult its verification section
+for scope and the test index for actual execution paths.
+
+| Requirement | Subject | Test IDs named in record |
+| --- | --- | --- |
+| [REQ-0001](requirements/req-0001-updown.md) | UpDown control (`MSComCtl2.UpDown`) | TC-0002, TC-0006, TC-0007, TC-0009, tc-0002, tc-0006, tc-0007, tc-0009 |
+| [REQ-0002](requirements/req-0002-flatscrollbar.md) | FlatScrollBar control (`MSComCtl2.FlatScrollBar`) | TC-0003, TC-0006, TC-0008, tc-0003, tc-0006, tc-0008 |
+| [REQ-0003](requirements/req-0003-monthview.md) | MonthView control (`MSComCtl2.MonthView`) | TC-0004, TC-0006, TC-0010, TC-0013, TC-0015, TC-0016, tc-0004, tc-0006, tc-0010, tc-0013, tc-0015, tc-0016 |
+| [REQ-0004](requirements/req-0004-dtpicker.md) | DTPicker control (`MSComCtl2.DTPicker`) | TC-0005, TC-0006, TC-0011, TC-0014, TC-0016, tc-0005, tc-0006, tc-0011, tc-0014, tc-0016 |
+| [REQ-0005](requirements/req-0005-animation.md) | Animation control (`MSComCtl2.Animation`) | TC-0012, tc-0012 |
+| [REQ-0006](requirements/req-0006-member-table.md) | Member table of the type library | TC-0001, tc-0001 |
+| [REQ-0007](requirements/req-0007-shared-library.md) | Shared library as a COM server | TC-0006, tc-0006 |
+
+## Remaining M1 work
+
+Complete the member-level and behavior-level matrix, identify reference
+fixtures and environment details, and resolve scope decisions in the
+[completion plan](COMPLETION-PLAN.md). A test ID in this inventory identifies
+an existing test; it does not imply that all associated behavior is verified.

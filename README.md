@@ -9,8 +9,9 @@ reference behavior has not been probed. Flat scrollbar drawing and multiple
 MonthView months remain open.
 
 See the [completion plan](COMPLETION-PLAN.md) for milestones, increments,
-evidence and exit criteria. The plan is proposed; unchecked work and
-reference behavior are not yet verified.
+evidence and exit criteria; the [M1 evidence inventory](M1-EVIDENCE.md)
+records current requirements, tests and open baseline questions. The plan is
+proposed; unchecked work and reference behavior are not yet verified.
 
 Windows Common Controls-2 for WFC: the native replacement for `mscomct2.ocx`
 (library MSComCtl2): **Animation**, **UpDown**, **MonthView**, **DTPicker** and

@@ -38,7 +38,7 @@ the Microsoft ones yet. The order is in [ROADMAP.md](ROADMAP.md).
 | --- | --- | --- |
 | ProgID and class id | `WFC.MSComCtl2.<Class>`, a UUID derived from the ProgID | `MSComCtl2.<Class>.2`, the class id above |
 | Selected by | the default | `WFC_REGISTER_MICROSOFT_IDS=1` (the previous server is saved and restored on unregister) |
-| COM creation | `DllGetClassObject` reports the class as not available | n/a |
+| COM creation | `DllGetClassObject` returns a class factory for listed classes; objects expose table-driven `IDispatch` | n/a |
 
 ## How it is checked
 
