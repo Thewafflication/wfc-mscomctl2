@@ -19,6 +19,11 @@
 
 namespace wfc::mscomctl2 {
 
+// These controls expose Value by name and _Value as DISPID_VALUE.
+inline bool is_value_member(const std::string& member) {
+    return member == "value" || member == "_value";
+}
+
 // An UpDown keeps Min, Max, Value, Increment and Wrap in its model: Value is
 // kept inside the range and a value outside it is error 380; a change of
 // Value raises Change. The other
@@ -153,19 +158,19 @@ public:
                 number.lVal);
             return outcome.valid ? S_OK : refuse(error);
         }
-        if (member == "value" || member == "selstart" || member == "selend" ||
-            member == "mindate" || member == "maxdate") {
+        if (is_value_member(member) || member == "selstart" ||
+            member == "selend" || member == "mindate" || member == "maxdate") {
             long date = 0;
             if (!to_date(value, date)) {
                 *error = 13;
                 return E_FAIL;
             }
-            const auto outcome = member == "mindate"   ? model_.set_min(date)
-                                 : member == "maxdate" ? model_.set_max(date)
-                                 : member == "value"   ? model_.set_value(date)
-                                 : member == "selstart"
-                                     ? model_.set_sel_start(date)
-                                     : model_.set_sel_end(date);
+            const auto outcome =
+                member == "mindate"       ? model_.set_min(date)
+                : member == "maxdate"     ? model_.set_max(date)
+                : is_value_member(member) ? model_.set_value(date)
+                : member == "selstart"    ? model_.set_sel_start(date)
+                                          : model_.set_sel_end(date);
             return outcome.valid ? S_OK : refuse(error);
         }
         return S_FALSE;
@@ -201,7 +206,7 @@ public:
                 bold_.is_bold(date) ? VARIANT_TRUE : VARIANT_FALSE;
             return S_OK;
         }
-        if (member == "value") {
+        if (is_value_member(member)) {
             return give_date(result, model_.value());
         }
         if (member == "selstart") {
@@ -295,7 +300,7 @@ public:
             model_.set_checkbox(flag.boolVal != VARIANT_FALSE);
             return S_OK;
         }
-        if (member == "value") {
+        if (is_value_member(member)) {
             if (value.vt == VT_NULL) {
                 const auto outcome = model_.set_null();
                 return finish(outcome, error, events);
@@ -344,7 +349,7 @@ public:
 
     HRESULT get(const std::string& member, const Index&, VARIANT* result,
                 long*) override {
-        if (member == "value") {
+        if (is_value_member(member)) {
             if (model_.is_null()) {
                 result->vt = VT_NULL;
                 return S_OK;
@@ -425,18 +430,19 @@ class FlatScrollBarBehaviour final : public wfc::com::Behaviour {
 public:
     HRESULT put(const std::string& member, const Index&, const VARIANT& value,
                 long* error, std::vector<std::string>* events) override {
-        if (member != "min" && member != "max" && member != "value" &&
+        if (member != "min" && member != "max" && !is_value_member(member) &&
             member != "smallchange" && member != "largechange") {
             return S_FALSE;
         }
         VARIANT number;
         VariantInit(&number);
-        if (VariantChangeType(&number, const_cast<VARIANT*>(&value), 0,
-                              VT_I4) != S_OK) {
-            *error = 13;  // type mismatch
+        const HRESULT converted =
+            VariantChangeType(&number, const_cast<VARIANT*>(&value), 0, VT_I2);
+        if (converted != S_OK) {
+            *error = converted == DISP_E_OVERFLOW ? 6 : 13;
             return E_FAIL;
         }
-        const long wanted = number.lVal;
+        const long wanted = number.iVal;
         if (member == "min") {
             model_.set_min(wanted);
         } else if (member == "max") {
@@ -465,7 +471,7 @@ public:
             number = model_.min();
         } else if (member == "max") {
             number = model_.max();
-        } else if (member == "value") {
+        } else if (is_value_member(member)) {
             number = model_.value();
         } else if (member == "smallchange") {
             number = model_.small_change();
@@ -474,8 +480,8 @@ public:
         } else {
             return S_FALSE;
         }
-        result->vt = VT_I4;
-        result->lVal = number;
+        result->vt = VT_I2;
+        result->iVal = static_cast<short>(number);
         return S_OK;
     }
 

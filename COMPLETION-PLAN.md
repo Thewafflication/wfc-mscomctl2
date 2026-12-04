@@ -1,6 +1,6 @@
 # wfc-mscomctl2: compatibility completion plan
 
-**Status:** Proposed; baseline 2026-12-03. **Version:** 0.6.1.
+**Status:** Proposed; baseline 2026-12-03. **Version:** 0.6.2.
 
 **Reference target:** MSCOMCT2.OCX 6.00.8177.
 
@@ -27,7 +27,7 @@ change with requirements, tests and evidence updated together.
   corpus and DLL tests.
 - [ ] **M1.2** Inventory each control member, event, persistence and hosting
   path with evidence.
-- [ ] **M1.3** Record versioned reference component and classify unknown or
+- [x] **M1.3** Record versioned reference component and classify unknown or
   partial behavior.
 
 **Progress:** See the [M1 evidence inventory](M1-EVIDENCE.md). The remaining

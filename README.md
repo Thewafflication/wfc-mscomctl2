@@ -3,7 +3,11 @@
 
 ## Current compatibility status
 
-Version 0.6.1. The library has type tables for five controls with 214 members
+Version 0.6.2. In standalone COM, the default property shares `Value` for
+FlatScrollBar, MonthView, and DTPicker. FlatScrollBar returns its numeric
+range and step properties as VB `Integer` values.
+
+The library has type tables for five controls with 214 members
 and 63 events. All five have evaluator implementations, but Microsoft
 reference behavior has not been probed. Flat scrollbar drawing and multiple
 MonthView months remain open.

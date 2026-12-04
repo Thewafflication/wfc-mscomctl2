@@ -4,12 +4,22 @@
 
 ## Scope and evidence
 
-The target is MSCOMCT2.OCX 6.00.8177; five classes, 214 members and 63
+The target is MSCOMCT2.OCX 6.00.8177. The captured MSComCtl2 2.0 library
+has ID `{86CF1D34-0C5F-11D2-A9FC-0000F8754DA1}`. The installed x86
+binary recorded in the capture has SHA-256
+`8204B2913504C9C921B551D2B028C0171FE11C3EE38DB788517830987BA5B126`.
+The generated table records the digest of the reference JSON.
+
+Five classes, 214 members and 63
 events are listed in [COMPATIBILITY.md](COMPATIBILITY.md). All five have WFC
-evaluator behavior. The DLL factory creates table-driven objects, with an
-UpDown range model; this is not proof of functional foreign-host controls.
-FlatScrollBar flat drawing and multiple MonthView months remain open. No
-Microsoft behavior probe is recorded.
+evaluator behavior. The DLL factory provides COM models for UpDown,
+FlatScrollBar, MonthView and DTPicker. Animation uses generic dispatch
+storage. FlatScrollBar flat drawing, multiple MonthView months and
+Microsoft runtime comparisons remain open.
+
+TC-0006 checks that FlatScrollBar, MonthView and DTPicker share `Value`
+with the captured default member (dispatch ID 0). The DLL test also
+checks FlatScrollBar's `VT_I2` range properties and overflow behavior.
 
 ## Requirement inventory
 

@@ -234,6 +234,8 @@ static void wfc_check_updown(const wchar_t* dll_path) {
     printf("UpDown: the range is kept through COM\n");
 }
 
+static long wfc_short_of(IDispatch* control, const wchar_t* name);
+
 /* The behaviour of a FlatScrollBar made through COM: the defaults of the
  * control, and a Value outside Min and Max refused with error 380. */
 static void wfc_check_flatscrollbar(const wchar_t* dll_path) {
@@ -257,11 +259,12 @@ static void wfc_check_flatscrollbar(const wchar_t* dll_path) {
                                         (void**)&control) != S_OK) {
         wfc_check_fail("cannot make a FlatScrollBar in", dll_path);
     }
-    if (wfc_updown_get(control, L"Min", &hr) != 0 ||
-        wfc_updown_get(control, L"Max", &hr) != 32767 ||
-        wfc_updown_get(control, L"SmallChange", &hr) != 1 ||
-        wfc_updown_get(control, L"LargeChange", &hr) != 1 ||
-        wfc_updown_get(control, L"Value", &hr) != 0) {
+    if (wfc_short_of(control, L"Min") != 0 ||
+        wfc_short_of(control, L"Max") != 32767 ||
+        wfc_short_of(control, L"SmallChange") != 1 ||
+        wfc_short_of(control, L"LargeChange") != 1 ||
+        wfc_short_of(control, L"Value") != 0 ||
+        wfc_short_of(control, L"_Value") != 0) {
         wfc_check_fail("the defaults of the FlatScrollBar are wrong in",
                        dll_path);
     }
@@ -269,15 +272,25 @@ static void wfc_check_flatscrollbar(const wchar_t* dll_path) {
     if (wfc_updown_put(control, L"Max", 100, NULL) != S_OK) {
         wfc_check_fail("Max was refused by the FlatScrollBar in", dll_path);
     }
-    hr = wfc_updown_put(control, L"Value", 101, &exception);
+    hr = wfc_updown_put(control, L"_Value", 101, &exception);
     if (hr != DISP_E_EXCEPTION || (exception.scode & 0xFFFF) != 380) {
         wfc_check_fail("Value above Max was not error 380 in", dll_path);
     }
     wfc_free_exception(&exception);
     if (wfc_updown_put(control, L"Value", 70, NULL) != S_OK ||
-        wfc_updown_get(control, L"Value", &hr) != 70) {
+        wfc_short_of(control, L"_Value") != 70) {
         wfc_check_fail("Value did not follow the range in", dll_path);
     }
+    if (wfc_updown_put(control, L"_Value", 60, NULL) != S_OK ||
+        wfc_short_of(control, L"Value") != 60) {
+        wfc_check_fail("default property did not change Value in", dll_path);
+    }
+    hr = wfc_updown_put(control, L"Max", 32768, &exception);
+    if (hr != DISP_E_EXCEPTION || (exception.scode & 0xFFFF) != 6 ||
+        wfc_short_of(control, L"Max") != 100) {
+        wfc_check_fail("Max did not reject Integer overflow in", dll_path);
+    }
+    wfc_free_exception(&exception);
     control->lpVtbl->Release(control);
     factory->lpVtbl->Release(factory);
     printf("FlatScrollBar: the range is kept through COM\n");
@@ -388,11 +401,12 @@ static void wfc_check_monthview(const wchar_t* dll_path) {
     memset(&exception, 0, sizeof(exception));
     /* 45000 is 2023-03-15, a Wednesday. */
     args[0] = wfc_date(45000);
-    if (wfc_call(control, L"Value", DISPATCH_PROPERTYPUT, args, 1, NULL,
+    if (wfc_call(control, L"_Value", DISPATCH_PROPERTYPUT, args, 1, NULL,
                  NULL) != S_OK) {
         wfc_check_fail("cannot set Value in", dll_path);
     }
-    if (wfc_short_of(control, L"Day") != 15 ||
+    if (wfc_date_of(control, L"Value") != wfc_date_of(control, L"_Value") ||
+        wfc_short_of(control, L"Day") != 15 ||
         wfc_short_of(control, L"Month") != 3 ||
         wfc_short_of(control, L"Year") != 2023 ||
         wfc_short_of(control, L"DayOfWeek") != 4) {
@@ -533,7 +547,7 @@ static void wfc_check_dtpicker(const wchar_t* dll_path) {
     memset(&exception, 0, sizeof(exception));
     /* 45000.5 is 2023-03-15 12:00, a Wednesday. */
     args[0] = wfc_date(45000.5);
-    if (wfc_call(control, L"Value", DISPATCH_PROPERTYPUT, args, 1, NULL,
+    if (wfc_call(control, L"_Value", DISPATCH_PROPERTYPUT, args, 1, NULL,
                  NULL) != S_OK ||
         sink.count != 1 || sink.last != 2) {
         wfc_check_fail("setting Value did not raise Change in", dll_path);
@@ -575,7 +589,7 @@ static void wfc_check_dtpicker(const wchar_t* dll_path) {
     if (wfc_call(control, L"Value", DISPATCH_PROPERTYPUT, args, 1, NULL,
                  NULL) != S_OK ||
         sink.count != 3 ||
-        wfc_call(control, L"Value", DISPATCH_PROPERTYGET, NULL, 0, &result,
+        wfc_call(control, L"_Value", DISPATCH_PROPERTYGET, NULL, 0, &result,
                  NULL) != S_OK ||
         result.vt != VT_NULL) {
         wfc_check_fail("Null with CheckBox was not kept in", dll_path);

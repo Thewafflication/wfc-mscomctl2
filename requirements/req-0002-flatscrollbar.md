@@ -17,6 +17,9 @@ control and the intrinsic scroll bars)
   `Value` changes; the user dragging the thumb raises `Scroll` and `Change`, a
   click on an arrow or in the track changes `Value` by `SmallChange` or
   `LargeChange` and raises `Change`.
+- **COM dispatch.** `Value` and `_Value` (dispatch ID 0) share the same
+  value. The range and step properties use 16-bit `Integer` values.
+  A numeric input outside that type raises overflow (error 6).
 - **Defaults.** `Min` 0, `Max` 32767, `Value` 0, `LargeChange` 1,
   `SmallChange` 1, `Orientation` 0 (`cc2OrientationVertical`), `Appearance` 0
   (flat), `Arrows` 0 (both).

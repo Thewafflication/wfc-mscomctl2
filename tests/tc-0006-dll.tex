@@ -41,6 +41,10 @@
     \item Register with \texttt{WFC\_REGISTER\_MICROSOFT\_IDS=0}: check the library key (version, target, server) and for every class the ProgID, class id and \texttt{InprocServer32}; unregister and check that nothing is left. Repeat with \texttt{WFC\_REGISTER\_MICROSOFT\_IDS=1} and the Microsoft ids.
     \item Make an UpDown through the class factory: keep a property, accept a method, refuse an unknown name and aggregation, and unload after the release.
     \item Check through COM: the UpDown defaults, error 380 for Value above Max, Value following a narrower range, Min above Max, and Change through a connection point (and none after Unadvise); the FlatScrollBar defaults, Max and error 380; the MonthView parts of Value, Month 2 and 13, MinDate, DayBold, VisibleDays (1 and 43) and a selection of three and four days; the DTPicker Change, the parts, Hour 25, Null with and without CheckBox and Value above MaxDate.
+    \item Check that \texttt{Value} and the default property share the
+      same state for FlatScrollBar, MonthView and DTPicker. Verify the
+      FlatScrollBar range and step members return 16-bit Integer values
+      and a write past that type's range raises error 6.
   \end{enumerate}}
 \def\TCExpectedResult{%
   Exit status 0, with a line for each stage. Exit status 77 (skipped, not a failure) when the registry already holds the library; the Microsoft part prints that it is skipped when a Microsoft class id is already in HKCU. Any failed check prints \texttt{FAIL:}, unregisters the library and exits with status 1.}

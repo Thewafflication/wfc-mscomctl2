@@ -1,6 +1,6 @@
 # wfc-mscomctl2: compatibility with mscomct2.ocx
 
-Target: **MSCOMCT2.OCX 6.00.8177 (Microsoft Common Controls-2, Visual Basic 6.0)**. Library version: **0.6.1**.
+Target: **MSCOMCT2.OCX 6.00.8177 (Microsoft Common Controls-2, Visual Basic 6.0)**. Library version: **0.6.2**.
 
 Generated from the type library of the installed `MSCOMCT2.OCX` (file version
 6.00.8177), retained in WFC as `evidence/reference/mscomct2-2.0-type-library.json`.
@@ -31,6 +31,11 @@ dispatch id.
 
 The behaviour follows the documented controls; there is no reference probe of
 the Microsoft ones yet. The order is in [ROADMAP.md](ROADMAP.md).
+
+Standalone COM uses a shared `Value` for the named and default properties
+of FlatScrollBar, MonthView, and DTPicker. FlatScrollBar range and step
+properties use the captured 16-bit `Integer` type. TC-0006 covers cross
+reads and writes, range errors, and Integer overflow.
 
 ## Registration
 

@@ -31,7 +31,9 @@ In the shared build (`WFC_MSCOMCTL2_SHARED=ON`) the library is
   (`CLASS_E_NOAGGREGATION`). The UpDown, FlatScrollBar, MonthView and
   DTPicker objects follow the rules of REQ-0001 to REQ-0004 for their
   defaults, ranges (error 380 outside them), parts of `Value`, and `Change`
-  through a connection point.
+  through a connection point. The FlatScrollBar, MonthView and DTPicker
+  route the captured default member `_Value` (dispatch ID 0) to the same
+  property as `Value`.
 
 ## Known limits
 
