@@ -139,19 +139,35 @@ public:
             return S_OK;
         }
         if (member == "maxselcount" || member == "startofweek" ||
-            member == "day" || member == "month" || member == "year") {
+            member == "day" || member == "month" || member == "year" ||
+            member == "dayofweek" || member == "week") {
             VARIANT number;
             VariantInit(&number);
-            if (VariantChangeType(&number, const_cast<VARIANT*>(&value), 0,
-                                  VT_I4) != S_OK) {
-                *error = 13;
+            const auto type =
+                static_cast<VARTYPE>(member == "week" ? VT_I2 : VT_I4);
+            const HRESULT converted =
+                VariantChangeType(&number, &value, 0, type);
+            if (converted != S_OK) {
+                *error =
+                    member == "week" && converted == DISP_E_OVERFLOW ? 6 : 13;
                 return E_FAIL;
+            }
+            if (member == "week") {
+                return model_.set_week(number.iVal).valid ? S_OK
+                                                          : refuse(error);
+            }
+            if (member == "dayofweek") {
+                return model_.set_weekday(number.lVal).valid ? S_OK
+                                                             : refuse(error);
             }
             if (member == "maxselcount") {
                 model_.set_max_sel_count(number.lVal);
                 return S_OK;
             }
             if (member == "startofweek") {
+                if (number.lVal < 1 || number.lVal > 7) {
+                    return refuse(error);
+                }
                 model_.set_first_day(number.lVal);
                 return S_OK;
             }
@@ -249,8 +265,13 @@ public:
         } else {
             return S_FALSE;
         }
-        result->vt = VT_I2;
-        result->iVal = static_cast<SHORT>(number);
+        if (member == "dayofweek" || member == "startofweek") {
+            result->vt = VT_I4;
+            result->lVal = number;
+        } else {
+            result->vt = VT_I2;
+            result->iVal = static_cast<SHORT>(number);
+        }
         return S_OK;
     }
 

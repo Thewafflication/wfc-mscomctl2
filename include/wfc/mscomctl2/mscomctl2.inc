@@ -487,13 +487,9 @@ void month_store(ControlObject& self,
         const long number = static_cast<long>(as_double(converted));
         auto model = month_model(self);
         const auto before = model;
-        const long date = model.value();
-        const long moved = member == "week"
-                               ? date + (number - model.week()) * 7
-                               : date + (number - model.parts().weekday);
-        if ((member == "week" && (number < 1 || number > 53)) ||
-            (member == "dayofweek" && (number < 1 || number > 7)) ||
-            !model.set_value(moved).valid) {
+        const auto outcome = member == "week" ? model.set_week(number)
+                                              : model.set_weekday(number);
+        if (!outcome.valid) {
             return invalid();
         }
         month_store(self, before, model, member);
@@ -647,8 +643,7 @@ void calendar_colors(ControlObject& self,
             !std::holds_alternative<std::string>(found->second)) {
             snapshot.calendar_colors.emplace_back(
                 index, static_cast<long>(as_double(found->second)));
-        } else if (const auto fallback =
-                       comctl_default(self.class_key, name)) {
+        } else if (const auto fallback = comctl_default(self.class_key, name)) {
             // Not set: VB6's own colours (system colours), not the theme's.
             snapshot.calendar_colors.emplace_back(
                 index, static_cast<long>(as_double(*fallback)));

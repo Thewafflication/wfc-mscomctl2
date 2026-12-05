@@ -21,8 +21,8 @@ static const struct wfc_check_class kClasses[] = {
 /* The behaviour of an UpDown made through COM: the defaults of the control, a
  * Value outside Min and Max refused with error 380, and Value kept inside the
  * range when it narrows. */
-static long wfc_updown_get(IDispatch* control, const wchar_t* name,
-                           HRESULT* hr) {
+static long wfc_long_property(IDispatch* control, const wchar_t* name,
+                              HRESULT* hr) {
     OLECHAR* names[1];
     DISPID id = 0;
     DISPPARAMS none = {NULL, NULL, 0, 0};
@@ -35,7 +35,7 @@ static long wfc_updown_get(IDispatch* control, const wchar_t* name,
                                       DISPATCH_PROPERTYGET, &none, &value, NULL,
                                       NULL);
     }
-    return *hr == S_OK ? value.lVal : -1;
+    return *hr == S_OK && value.vt == VT_I4 ? value.lVal : -1;
 }
 
 static HRESULT wfc_updown_put(IDispatch* control, const wchar_t* name,
@@ -161,7 +161,7 @@ static void wfc_check_updown_events(IDispatch* control, const wchar_t* dll) {
         wfc_check_fail("Change was raised though Value did not change in", dll);
     }
     wfc_updown_put(control, L"Max", 2, NULL);
-    if (sink.count != 2 || wfc_updown_get(control, L"Value", &hr) != 2) {
+    if (sink.count != 2 || wfc_long_property(control, L"Value", &hr) != 2) {
         wfc_check_fail("Change was not raised when Max moved Value in", dll);
     }
     if (point->lpVtbl->Unadvise(point, cookie) != S_OK) {
@@ -196,10 +196,10 @@ static void wfc_check_updown(const wchar_t* dll_path) {
                                         (void**)&control) != S_OK) {
         wfc_check_fail("cannot make an UpDown in", dll_path);
     }
-    if (wfc_updown_get(control, L"Min", &hr) != 0 ||
-        wfc_updown_get(control, L"Max", &hr) != 10 ||
-        wfc_updown_get(control, L"Increment", &hr) != 1 ||
-        wfc_updown_get(control, L"Value", &hr) != 0) {
+    if (wfc_long_property(control, L"Min", &hr) != 0 ||
+        wfc_long_property(control, L"Max", &hr) != 10 ||
+        wfc_long_property(control, L"Increment", &hr) != 1 ||
+        wfc_long_property(control, L"Value", &hr) != 0) {
         wfc_check_fail("the defaults of the UpDown are wrong in", dll_path);
     }
     memset(&exception, 0, sizeof(exception));
@@ -209,23 +209,23 @@ static void wfc_check_updown(const wchar_t* dll_path) {
     }
     wfc_free_exception(&exception);
     if (wfc_updown_put(control, L"Increment", 0, NULL) != S_OK ||
-        wfc_updown_get(control, L"Increment", &hr) != 0) {
+        wfc_long_property(control, L"Increment", &hr) != 0) {
         wfc_check_fail("Increment zero was not stored in", dll_path);
     }
     hr = wfc_updown_put(control, L"Increment", -1, &exception);
     if (hr != DISP_E_EXCEPTION || (exception.scode & 0xFFFF) != 380 ||
-        wfc_updown_get(control, L"Increment", &hr) != 0) {
+        wfc_long_property(control, L"Increment", &hr) != 0) {
         wfc_check_fail("negative Increment did not preserve the value in",
                        dll_path);
     }
     wfc_free_exception(&exception);
     if (wfc_updown_put(control, L"Max", 100, NULL) != S_OK ||
         wfc_updown_put(control, L"Value", 60, NULL) != S_OK ||
-        wfc_updown_get(control, L"Value", &hr) != 60) {
+        wfc_long_property(control, L"Value", &hr) != 60) {
         wfc_check_fail("Value did not follow the range in", dll_path);
     }
     if (wfc_updown_put(control, L"Max", 40, NULL) != S_OK ||
-        wfc_updown_get(control, L"Value", &hr) != 40) {
+        wfc_long_property(control, L"Value", &hr) != 40) {
         wfc_check_fail("Value was not brought inside a narrower range in",
                        dll_path);
     }
@@ -420,8 +420,37 @@ static void wfc_check_monthview(const wchar_t* dll_path) {
         wfc_short_of(control, L"Day") != 15 ||
         wfc_short_of(control, L"Month") != 3 ||
         wfc_short_of(control, L"Year") != 2023 ||
-        wfc_short_of(control, L"DayOfWeek") != 4) {
+        wfc_long_property(control, L"DayOfWeek", &hr) != 4 ||
+        wfc_long_property(control, L"StartOfWeek", &hr) != 1) {
         wfc_check_fail("the parts of Value are wrong in", dll_path);
+    }
+    if (wfc_updown_put(control, L"DayOfWeek", 6, NULL) != S_OK ||
+        wfc_long_property(control, L"DayOfWeek", &hr) != 6 ||
+        wfc_date_of(control, L"Value") != 45002) {
+        wfc_check_fail("DayOfWeek did not move Value to Friday in", dll_path);
+    }
+    const long next_week = wfc_short_of(control, L"Week") + 1;
+    if (wfc_updown_put(control, L"Week", next_week, NULL) != S_OK ||
+        wfc_short_of(control, L"Week") != next_week ||
+        wfc_date_of(control, L"Value") != 45009) {
+        wfc_check_fail("Week did not advance Value by seven days in", dll_path);
+    }
+    if (wfc_updown_put(control, L"StartOfWeek", 2, NULL) != S_OK ||
+        wfc_long_property(control, L"StartOfWeek", &hr) != 2) {
+        wfc_check_fail("StartOfWeek did not retain Monday in", dll_path);
+    }
+    if (!wfc_refused(wfc_updown_put(control, L"StartOfWeek", 0, &exception),
+                     &exception) ||
+        wfc_long_property(control, L"StartOfWeek", &hr) != 2 ||
+        !wfc_refused(wfc_updown_put(control, L"DayOfWeek", 8, &exception),
+                     &exception) ||
+        !wfc_refused(wfc_updown_put(control, L"Week", 54, &exception),
+                     &exception) ||
+        wfc_date_of(control, L"Value") != 45009) {
+        wfc_check_fail("an invalid weekday or week changed state in", dll_path);
+    }
+    if (wfc_updown_put(control, L"StartOfWeek", 1, NULL) != S_OK) {
+        wfc_check_fail("could not restore Sunday as StartOfWeek in", dll_path);
     }
     args[0] = wfc_long(31);
     wfc_call(control, L"Day", DISPATCH_PROPERTYPUT, args, 1, NULL, NULL);
@@ -445,6 +474,11 @@ static void wfc_check_monthview(const wchar_t* dll_path) {
                  NULL) != S_OK ||
         wfc_date_of(control, L"Value") != 45010) {
         wfc_check_fail("MinDate did not bring Value up in", dll_path);
+    }
+    if (!wfc_refused(wfc_updown_put(control, L"DayOfWeek", 1, &exception),
+                     &exception) ||
+        wfc_date_of(control, L"Value") != 45010) {
+        wfc_check_fail("DayOfWeek moved Value below MinDate in", dll_path);
     }
     args[0] = wfc_date(45000);
     if (!wfc_refused(wfc_call(control, L"Value", DISPATCH_PROPERTYPUT, args, 1,

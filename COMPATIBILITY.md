@@ -36,6 +36,11 @@ follows these rules (TC-0006). TC-0002 also checks that the arrow model stops
 or wraps at the numeric limits. Reference checks of click order, buddies
 and appearance remain open. See [ROADMAP.md](ROADMAP.md).
 
+For MonthView, the same archive supplies the property types and invalid
+values for `DayOfWeek`, `StartOfWeek`, and `Week`. TC-0006 checks standalone
+COM, including the date selected by ordinary day and week writes.
+Reference movement at year boundaries remains open.
+
 Standalone COM uses a shared `Value` for the named and default properties
 of FlatScrollBar, MonthView, and DTPicker. FlatScrollBar range and step
 properties use the captured 16-bit `Integer` type. TC-0006 covers cross

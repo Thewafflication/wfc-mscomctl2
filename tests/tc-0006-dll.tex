@@ -47,6 +47,11 @@
       and a write past that type's range raises error 6.
     \item Write zero to UpDown \texttt{Increment} and read it back. Check
       that a negative write raises error 380 and preserves the value.
+    \item For MonthView, verify the Long weekday enumerations and Integer
+      week number. Change the selected date through DayOfWeek and Week.
+      Check that invalid values and a move below MinDate raise error 380
+      and retain the old selection. Check that a rejected StartOfWeek
+      assignment preserves the existing first day.
   \end{enumerate}}
 \def\TCExpectedResult{%
   Exit status 0, with a line for each stage. Exit status 77 (skipped, not a failure) when the registry already holds the library; the Microsoft part prints that it is skipped when a Microsoft class id is already in HKCU. Any failed check prints \texttt{FAIL:}, unregisters the library and exits with status 1.}

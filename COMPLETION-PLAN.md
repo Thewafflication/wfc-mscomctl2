@@ -47,7 +47,8 @@ variance; the milestone status and remaining work are recorded.
 
 **Progress:** Standalone UpDown checks `Increment` against the archived
 property probe (REQ-0001 and TC-0006). The click model covers numeric limits
-in TC-0002. The broader property, event and appearance comparison is open.
+in TC-0002. Standalone MonthView checks three week properties (REQ-0003
+and TC-0006). The broader property, event and appearance comparison is open.
 
 **Exit:** All increments have linked evidence or an explicitly approved
 variance; the milestone status and remaining work are recorded.

@@ -22,8 +22,9 @@ with the captured default member (dispatch ID 0). The DLL test also
 checks FlatScrollBar's `VT_I2` range properties and overflow behavior.
 
 WFC's `evidence/reference/control-probe-2/vb6-reference.txt` provides
-property results for the five classes. TC-0006 checks UpDown `Increment`
-against it. The broader comparison is tracked in M2.
+property results for the five classes. TC-0006 uses it for UpDown `Increment`
+and MonthView `DayOfWeek`, `StartOfWeek` and `Week` types and validation.
+The broader comparison is tracked in M2.
 
 ## Requirement inventory
 

@@ -2,8 +2,8 @@
 
 **Content type:** Project requirement
 
-**Status:** Proposed (no VB6 reference probe; behavior follows the documented
-control)
+**Status:** Proposed (archived VB6 property evidence is available; selection
+events and rendering still need comparison)
 
 ## Statement
 
@@ -16,6 +16,12 @@ control)
   and `Week` are the parts of `Value`; setting `Month` or `Year` keeps the day
   as far as the month allows, setting `Day` beyond the month's length raises
   380 ("Invalid property value").
+- **Week properties.** Standalone COM returns `DayOfWeek` and `StartOfWeek`
+  as Long enumerations and `Week` as an Integer. Writing `DayOfWeek` moves
+  `Value` to that day of its week. Writing `Week` moves it by the difference
+  in weeks. Valid inputs are 1–7 for either weekday enumeration and 1–53
+  for `Week`. An unsupported value or a date outside the selection range
+  raises 380 and leaves `Value` unchanged.
 - **Range.** `MinDate` (default 1 January 1601) and `MaxDate` (default 31
   December 9999): a date outside them, and a `MinDate` above `MaxDate`, raise
   380; moving a limit past `Value` moves `Value` to the limit.
@@ -75,7 +81,8 @@ Method: automated test, and demonstration through the example.
 - [TC-0016](../tests/tc-0016-corpus-calendar-colors.tex): corpus
   `221-mscomctl2-calendar-colors` (the calendar colours).
 - [TC-0006](../tests/tc-0006-dll.tex): a MonthView made through COM in the
-  shared build.
+  shared build. The week property types and rejected writes use the archived
+  WFC `evidence/reference/control-probe-2/vb6-reference.txt`.
 - Demonstration: `examples/monthview`.
 
 ## Relationships

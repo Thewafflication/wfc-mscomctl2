@@ -187,6 +187,20 @@ public:
         return {};
     }
 
+    [[nodiscard]] Outcome set_weekday(const long weekday) {
+        if (weekday < 1 || weekday > 7) {
+            return {false};
+        }
+        return set_value(value_ + (weekday - parts().weekday));
+    }
+
+    [[nodiscard]] Outcome set_week(const long number) {
+        if (number < 1 || number > 53) {
+            return {false};
+        }
+        return set_value(value_ + (number - week()) * 7);
+    }
+
     // The user selects `start` to `end` (one date without MultiSelect). Nothing
     // is changed here: the caller raises SelChange, which may cancel, and then
     // calls apply().
