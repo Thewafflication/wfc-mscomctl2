@@ -45,6 +45,8 @@
       same state for FlatScrollBar, MonthView and DTPicker. Verify the
       FlatScrollBar range and step members return 16-bit Integer values
       and a write past that type's range raises error 6.
+    \item Write zero to UpDown \texttt{Increment} and read it back. Check
+      that a negative write raises error 380 and preserves the value.
   \end{enumerate}}
 \def\TCExpectedResult{%
   Exit status 0, with a line for each stage. Exit status 77 (skipped, not a failure) when the registry already holds the library; the Microsoft part prints that it is skipped when a Microsoft class id is already in HKCU. Any failed check prints \texttt{FAIL:}, unregisters the library and exits with status 1.}

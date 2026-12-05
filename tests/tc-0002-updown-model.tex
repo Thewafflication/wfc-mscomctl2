@@ -38,6 +38,8 @@
     \item Run \texttt{mscomctl2\_updown\_test} through CTest.
     \item Check the defaults, then an up click (Value 1), Increment 4 (Value 5) and Increment 0 (acts as 1).
     \item At Max the up arrow keeps Value; with Wrap it goes to Min and the down arrow goes back to Max; at Min the down arrow keeps Value.
+    \item Step beyond both limits of the model's Long range with Wrap off
+      and on. Check that an in-range step of the same size is preserved.
     \item A position above Value is the up arrow, one below it the down arrow, and 99 is kept inside the range.
     \item Value 11 and -1 are invalid, Value 5 changes, the same Value is no change; Max below Min is accepted; narrowing the range brings Value inside; Min above Max is accepted.
   \end{enumerate}}

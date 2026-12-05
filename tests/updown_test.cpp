@@ -4,6 +4,7 @@
 
 #include <wfc/mscomctl2/updown.hpp>
 
+#include <climits>
 #include <cstdio>
 
 namespace {
@@ -51,6 +52,25 @@ int main() {
     outcome = model.click(false);
     expect(!outcome.changed && model.value() == 0,
            "the down arrow stops at Min");
+
+    model = UpDownModel{LONG_MIN, LONG_MAX, LONG_MAX, LONG_MAX, false};
+    outcome = model.click(true);
+    expect(!outcome.changed && model.value() == LONG_MAX,
+           "a step above Long Max stops at Max");
+    model = UpDownModel{LONG_MIN, LONG_MAX, LONG_MIN, LONG_MAX, false};
+    outcome = model.click(false);
+    expect(!outcome.changed && model.value() == LONG_MIN,
+           "a step below Long Min stops at Min");
+    model = UpDownModel{LONG_MIN, LONG_MAX, LONG_MAX - 1, LONG_MAX, true};
+    outcome = model.click(true);
+    expect(outcome.changed && model.value() == LONG_MIN,
+           "a step above Long Max wraps to Min");
+    outcome = model.click(false);
+    expect(outcome.changed && model.value() == LONG_MAX,
+           "a step below Long Min wraps to Max");
+    outcome = model.click(false);
+    expect(outcome.changed && model.value() == 0,
+           "a large step inside the range is preserved");
 
     model = UpDownModel{0, 10, 3, 1, false};
     outcome = model.position(7);

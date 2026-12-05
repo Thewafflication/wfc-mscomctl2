@@ -2,8 +2,8 @@
 
 **Content type:** Project requirement
 
-**Status:** Proposed (no VB6 reference probe; behavior follows the documented
-control)
+**Status:** Proposed (property probe available; click and buddy behavior
+still needs reference comparison)
 
 ## Statement
 
@@ -14,9 +14,10 @@ control)
 - **Defaults.** `Min` 0, `Max` 10, `Value` 0, `Increment` 1, `Wrap` False,
   `Orientation` 0 (`cc2OrientationVertical`), `Acceleration` 0, `AutoBuddy` and
   `SyncBuddy` False. `Value` is the default property.
-- **Range.** `Value` outside `Min` to `Max`, and `Min` above `Max`, raise 380
-  ("Invalid property value"). Changing `Min` or `Max` moves `Value` into the new
-  range.
+- **Range.** `Value` outside `Min` to `Max` raises 380 ("Invalid property
+  value"). Bound writes accept `Min` above `Max`. Narrowing an ordered
+  range brings `Value` inside it. Standalone COM accepts `Increment` zero
+  and raises 380 for a negative `Increment`, preserving the previous value.
 - **Change.** `Change` is raised when `Value` changes, whether by code or by a
   click.
 - **Clicks.** A click on the up arrow raises `UpClick`, one on the down arrow
@@ -24,7 +25,8 @@ control)
   `Increment`, the down arrow subtracts it. At `Max` the up arrow keeps `Value`
   (with `Wrap`: goes to `Min`); at `Min` the down arrow keeps it (with `Wrap`:
   goes to `Max`). `UpClick` and `DownClick` are raised even when `Value` does
-  not change.
+  not change. An arrow treats zero as a step of one. A step past the
+  numeric limits of the model follows the same stop or wrap rule.
 - **Buddy.** `BuddyControl` is a control (`Set`) or, in a form file, its name;
   `BuddyProperty` is the buddy's property by name (a dispatch id in a form file
   stands for the buddy's default property); with `AutoBuddy` the buddy is the
@@ -60,7 +62,8 @@ Method: automated test, and demonstration through the example.
 - [TC-0009](../tests/tc-0009-corpus-updown-buddy.tex): corpus
   `213-mscomctl2-updown-buddy` (the buddy).
 - [TC-0006](../tests/tc-0006-dll.tex): an UpDown made through COM in the
-  shared build.
+  shared build. The `Increment` and range checks use WFC's archived
+  `evidence/reference/control-probe-2/vb6-reference.txt`.
 - Demonstration: `examples/updown` shows both orientations.
 
 ## Relationships

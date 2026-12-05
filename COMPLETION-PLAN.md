@@ -7,9 +7,9 @@
 ## Baseline and scope
 
 The library has type tables for five controls with 214 members and 63 events.
-All five have evaluator implementations, but Microsoft reference behavior has
-not been probed. Flat scrollbar drawing and multiple MonthView months remain
-open.
+All five have evaluator implementations. The archived VB6 property probe
+provides comparison data for M2.1. Flat scrollbar drawing and multiple
+MonthView months remain open.
 
 This plan defines proposed work, not a claim that compatibility has been
 measured. Scope changes and variances require the relevant owner decision.
@@ -44,6 +44,10 @@ variance; the milestone status and remaining work are recorded.
   with repeatable fixtures.
 - [ ] **M2.3** Publish differences and add a regression test for every
   confirmed defect.
+
+**Progress:** Standalone UpDown checks `Increment` against the archived
+property probe (REQ-0001 and TC-0006). The click model covers numeric limits
+in TC-0002. The broader property, event and appearance comparison is open.
 
 **Exit:** All increments have linked evidence or an explicitly approved
 variance; the milestone status and remaining work are recorded.

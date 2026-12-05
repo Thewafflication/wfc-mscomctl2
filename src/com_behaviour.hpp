@@ -49,13 +49,17 @@ public:
         }
         VARIANT number;
         VariantInit(&number);
-        if (VariantChangeType(&number, const_cast<VARIANT*>(&value), 0,
-                              VT_I4) != S_OK) {
-            *error = 13;  // type mismatch
+        const HRESULT converted = VariantChangeType(&number, &value, 0, VT_I4);
+        if (converted != S_OK) {
+            *error = converted == DISP_E_OVERFLOW ? 6 : 13;
             return E_FAIL;
         }
         const long wanted = number.lVal;
         if (member == "increment") {
+            if (wanted < 0) {
+                *error = 380;
+                return E_FAIL;
+            }
             model_.set_increment(wanted);
             return S_OK;
         }

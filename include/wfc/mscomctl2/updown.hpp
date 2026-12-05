@@ -3,13 +3,13 @@
 // dependency on the WFC evaluator or on Windows; the evaluator, the COM objects
 // of the library and the tests all use it. Internal to the WFC libraries.
 //
-// The behaviour follows the documented control (there is no reference probe of
-// the Microsoft control yet, see COMPATIBILITY.md).
+// The property probe and remaining reference gaps are in COMPATIBILITY.md.
 
 #ifndef WFC_MSCOMCTL2_UPDOWN_HPP
 #define WFC_MSCOMCTL2_UPDOWN_HPP
 
 #include <algorithm>
+#include <climits>
 
 namespace wfc::mscomctl2 {
 
@@ -75,10 +75,16 @@ public:
     // one end to the other with Wrap or stops at the end without it.
     [[nodiscard]] Outcome click(const bool up) {
         const long step = std::max(1L, increment_);
-        long wanted = up ? value_ + step : value_ - step;
-        if (wanted > max_) {
+        // An unrepresentable step lies beyond the corresponding range end.
+        const bool overflows =
+            up ? value_ > LONG_MAX - step : value_ < LONG_MIN + step;
+        long wanted = value_;
+        if (!overflows) {
+            wanted = up ? value_ + step : value_ - step;
+        }
+        if (overflows ? up : wanted > max_) {
             wanted = wrap_ ? min_ : max_;
-        } else if (wanted < min_) {
+        } else if (overflows || wanted < min_) {
             wanted = wrap_ ? max_ : min_;
         }
         const bool changed = wanted != value_;

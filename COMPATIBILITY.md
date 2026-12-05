@@ -29,8 +29,12 @@ dispatch id.
 | DTPicker | Implemented ([REQ-0004](requirements/req-0004-dtpicker.md)): `Value` (a Date or Null) and its parts, `MinDate`/`MaxDate`, `Format`, `CustomFormat`, `CheckBox`, `UpDown`, `Change`, `DropDown`, `CloseUp`, the system date-time picker. The callback events (`Format`, `FormatSize`, `CallbackKeyDown`) are raised; the calendar colours apply to the drop-down calendar. |
 | Animation | Implemented ([REQ-0005](requirements/req-0005-animation.md)): `Open` (53 and 5 errors), `Play`, `Stop`, `Close`, `AutoPlay`, `Center`, `BackStyle`, `Click`, `DblClick`, the system animation control. |
 
-The behaviour follows the documented controls; there is no reference probe of
-the Microsoft ones yet. The order is in [ROADMAP.md](ROADMAP.md).
+WFC's archived property probe in
+`evidence/reference/control-probe-2/vb6-reference.txt` records UpDown accepting
+zero and rejecting negative `Increment` with error 380. Standalone COM now
+follows these rules (TC-0006). TC-0002 also checks that the arrow model stops
+or wraps at the numeric limits. Reference checks of click order, buddies
+and appearance remain open. See [ROADMAP.md](ROADMAP.md).
 
 Standalone COM uses a shared `Value` for the named and default properties
 of FlatScrollBar, MonthView, and DTPicker. FlatScrollBar range and step

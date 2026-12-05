@@ -208,6 +208,17 @@ static void wfc_check_updown(const wchar_t* dll_path) {
         wfc_check_fail("Value above Max was not error 380 in", dll_path);
     }
     wfc_free_exception(&exception);
+    if (wfc_updown_put(control, L"Increment", 0, NULL) != S_OK ||
+        wfc_updown_get(control, L"Increment", &hr) != 0) {
+        wfc_check_fail("Increment zero was not stored in", dll_path);
+    }
+    hr = wfc_updown_put(control, L"Increment", -1, &exception);
+    if (hr != DISP_E_EXCEPTION || (exception.scode & 0xFFFF) != 380 ||
+        wfc_updown_get(control, L"Increment", &hr) != 0) {
+        wfc_check_fail("negative Increment did not preserve the value in",
+                       dll_path);
+    }
+    wfc_free_exception(&exception);
     if (wfc_updown_put(control, L"Max", 100, NULL) != S_OK ||
         wfc_updown_put(control, L"Value", 60, NULL) != S_OK ||
         wfc_updown_get(control, L"Value", &hr) != 60) {

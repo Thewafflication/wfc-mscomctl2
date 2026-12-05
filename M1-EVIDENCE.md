@@ -21,6 +21,10 @@ TC-0006 checks that FlatScrollBar, MonthView and DTPicker share `Value`
 with the captured default member (dispatch ID 0). The DLL test also
 checks FlatScrollBar's `VT_I2` range properties and overflow behavior.
 
+WFC's `evidence/reference/control-probe-2/vb6-reference.txt` provides
+property results for the five classes. TC-0006 checks UpDown `Increment`
+against it. The broader comparison is tracked in M2.
+
 ## Requirement inventory
 
 This list identifies existing records, not a claim of reference parity.
