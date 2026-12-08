@@ -83,6 +83,10 @@ Method: automated test, and demonstration through the example.
 - [TC-0006](../tests/tc-0006-dll.tex): a MonthView made through COM in the
   shared build. The week property types and rejected writes use the archived
   WFC `evidence/reference/control-probe-2/vb6-reference.txt`.
+- [Year-boundary reference probe](../evidence/monthview-year-boundary/README.md):
+  standalone COM matches the Microsoft OCX for week numbering, date
+  movement and rejected writes with Sunday and Monday starts in the
+  sampled date windows.
 - Demonstration: `examples/monthview`.
 
 ## Relationships

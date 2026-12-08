@@ -39,7 +39,9 @@ and appearance remain open. See [ROADMAP.md](ROADMAP.md).
 For MonthView, the same archive supplies the property types and invalid
 values for `DayOfWeek`, `StartOfWeek`, and `Week`. TC-0006 checks standalone
 COM, including the date selected by ordinary day and week writes.
-Reference movement at year boundaries remains open.
+The [year-boundary probe](evidence/monthview-year-boundary/README.md)
+matched all 220 observations in standalone COM, including date movement
+and invalid writes with Sunday and Monday starts.
 
 Standalone COM uses a shared `Value` for the named and default properties
 of FlatScrollBar, MonthView, and DTPicker. FlatScrollBar range and step

@@ -24,7 +24,9 @@ checks FlatScrollBar's `VT_I2` range properties and overflow behavior.
 WFC's `evidence/reference/control-probe-2/vb6-reference.txt` provides
 property results for the five classes. TC-0006 uses it for UpDown `Increment`
 and MonthView `DayOfWeek`, `StartOfWeek` and `Week` types and validation.
-The broader comparison is tracked in M2.
+A separate [MonthView year-boundary probe](evidence/monthview-year-boundary/README.md)
+records 220 matching observations for the Microsoft control and standalone
+COM. The broader comparison is tracked in M2.
 
 ## Requirement inventory
 

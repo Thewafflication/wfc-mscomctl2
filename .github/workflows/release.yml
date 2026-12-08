@@ -3,7 +3,8 @@ name: Release
 # A version tag (the version in VERSION) builds, tests, packs, signs and
 # verifies wfc-mscomctl2-any-<version>.zip with the release workflow every WFC
 # library shares (Thewafflication/wfc, .github/workflows/library-release.yml).
-# A manual run with dry_run builds an unsigned package to try it.
+# The publish job attaches the verified package, WPM index, and checksums.
+# A manual dry run builds an unsigned package.
 
 on:
   push:
@@ -25,3 +26,12 @@ jobs:
       library: mscomctl2
       dry_run: ${{ inputs.dry_run == true }}
     secrets: inherit
+
+  publish:
+    needs: release
+    if: ${{ !inputs.dry_run && startsWith(github.ref, 'refs/tags/') }}
+    permissions:
+      contents: write
+    uses: Thewafflication/wfc/.github/workflows/library-publish.yml@master
+    with:
+      library: mscomctl2

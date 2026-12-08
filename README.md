@@ -3,12 +3,14 @@
 
 ## Current compatibility status
 
-Version 0.6.2. In standalone COM, the default property shares `Value` for
+Version 0.6.3. In standalone COM, the default property shares `Value` for
 FlatScrollBar, MonthView, and DTPicker. FlatScrollBar returns its numeric
 range and step properties as VB `Integer` values.
 UpDown COM accepts a zero `Increment` and rejects negative values.
 MonthView COM validates `StartOfWeek` and moves the selection when
 `DayOfWeek` or `Week` is assigned.
+The year-boundary fixture matched all 220 recorded Microsoft observations.
+See the [reference comparison](evidence/monthview-year-boundary/README.md).
 
 The library has type tables and evaluator implementations for five controls,
 with 214 members and 63 events. An archived VB6 probe covers selected
