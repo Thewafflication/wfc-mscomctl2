@@ -26,8 +26,8 @@ inline bool is_value_member(const std::string& member) {
 
 // An UpDown keeps Min, Max, Value, Increment and Wrap in its model: Value is
 // kept inside the range and a value outside it is error 380; a change of
-// Value raises Change. The other
-// properties are stored by the control as for any member.
+// Value raises Change. The standalone control also enforces runtime
+// orientation and buddy assignment rules without a container.
 class UpDownBehaviour final : public wfc::com::Behaviour {
 public:
     HRESULT put(const std::string& member, const Index&, const VARIANT& value,
@@ -42,6 +42,33 @@ public:
             }
             model_.set_wrap(flag.boolVal != VARIANT_FALSE);
             return S_OK;
+        }
+        if (member == "orientation") {
+            *error = 382;  // set only at design time
+            return E_FAIL;
+        }
+        if (member == "buddycontrol") {
+            if (value.vt == VT_BSTR && SysStringLen(value.bstrVal) == 0) {
+                return S_OK;
+            }
+            *error = 380;  // standalone objects have no control container
+            return E_FAIL;
+        }
+        if (member == "buddyproperty") {
+            *error = 35754;  // BuddyControl must be set first
+            return E_FAIL;
+        }
+        if (member == "autobuddy" || member == "syncbuddy") {
+            VARIANT flag{};
+            if (FAILED(VariantChangeType(&flag, &value, 0, VT_BOOL))) {
+                *error = 13;
+                return E_FAIL;
+            }
+            if (flag.boolVal == VARIANT_FALSE) {
+                return S_OK;
+            }
+            *error = member == "autobuddy" ? 35756 : 35754;
+            return E_FAIL;
         }
         if (member != "min" && member != "max" && member != "value" &&
             member != "increment") {
@@ -83,6 +110,11 @@ public:
             result->boolVal = model_.wrap() ? VARIANT_TRUE : VARIANT_FALSE;
             return S_OK;
         }
+        if (member == "autobuddy" || member == "syncbuddy") {
+            result->vt = VT_BOOL;
+            result->boolVal = VARIANT_FALSE;
+            return S_OK;
+        }
         long number = 0;
         if (member == "min") {
             number = model_.min();
@@ -92,7 +124,7 @@ public:
             number = model_.value();
         } else if (member == "increment") {
             number = model_.increment();
-        } else {
+        } else if (member != "orientation") {
             return S_FALSE;
         }
         result->vt = VT_I4;

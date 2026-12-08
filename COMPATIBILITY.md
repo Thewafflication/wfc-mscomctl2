@@ -77,3 +77,11 @@ and each requirement in `requirements/` lists its cases; the check is
   (`TC-MP0010-mscomctl2-tables-current`, a test of the WFC repository).
 
 The identifiers the controls had in WFC are in [docs/id-map.md](docs/id-map.md).
+
+## UpDown runtime orientation and buddy errors
+
+The [hosted UpDown reference capture](evidence/updown-no-buddy.txt)
+records the defaults and HRESULTs from Microsoft MSCOMCT2.OCX
+6.00.8177 in a Windows Forms host with no potential buddy.
+The standalone control reproduces the numeric Automation errors.
+An actual buddy requires a container and remains open.

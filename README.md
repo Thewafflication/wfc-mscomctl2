@@ -6,7 +6,9 @@
 Version 0.6.3. In standalone COM, the default property shares `Value` for
 FlatScrollBar, MonthView, and DTPicker. FlatScrollBar returns its numeric
 range and step properties as VB `Integer` values.
-UpDown COM accepts a zero `Increment` and rejects negative values.
+UpDown COM accepts a zero `Increment`, rejects negative values and
+reports the reference errors for runtime `Orientation` writes and
+buddy properties without a control container.
 MonthView COM validates `StartOfWeek` and moves the selection when
 `DayOfWeek` or `Week` is assigned.
 The year-boundary fixture matched all 220 recorded Microsoft observations.

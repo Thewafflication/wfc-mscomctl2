@@ -175,6 +175,36 @@ static void wfc_check_updown_events(IDispatch* control, const wchar_t* dll) {
     container->lpVtbl->Release(container);
 }
 
+static void wfc_check_updown_without_buddy(IDispatch* control,
+                                           const wchar_t* dll_path) {
+    const struct {
+        const wchar_t* name;
+        long value;
+        long error;
+    } cases[] = {{L"Orientation", 1, 382},
+                 {L"BuddyControl", 7, 380},
+                 {L"BuddyProperty", 7, 35754},
+                 {L"SyncBuddy", 1, 35754},
+                 {L"AutoBuddy", 1, 35756}};
+    for (size_t i = 0; i < ARRAYSIZE(cases); ++i) {
+        EXCEPINFO exception = {0};
+        HRESULT hr =
+            wfc_updown_put(control, cases[i].name, cases[i].value, &exception);
+        if (hr != DISP_E_EXCEPTION ||
+            (exception.scode & 0xFFFF) != cases[i].error) {
+            wfc_check_fail("unexpected UpDown property error for",
+                           cases[i].name);
+        }
+        wfc_free_exception(&exception);
+    }
+    HRESULT hr = S_OK;
+    if (wfc_long_property(control, L"Orientation", &hr) != 0 ||
+        wfc_updown_put(control, L"AutoBuddy", 0, NULL) != S_OK ||
+        wfc_updown_put(control, L"SyncBuddy", 0, NULL) != S_OK) {
+        wfc_check_fail("could not keep default UpDown settings in", dll_path);
+    }
+}
+
 static void wfc_check_updown(const wchar_t* dll_path) {
     typedef HRESULT(__stdcall * get_class_object)(REFCLSID, REFIID, void**);
     HMODULE module = LoadLibraryW(dll_path);
@@ -240,6 +270,7 @@ static void wfc_check_updown(const wchar_t* dll_path) {
     wfc_updown_put(control, L"Max", 40, NULL);
     wfc_updown_put(control, L"Value", 40, NULL);
     wfc_check_updown_events(control, dll_path);
+    wfc_check_updown_without_buddy(control, dll_path);
     control->lpVtbl->Release(control);
     factory->lpVtbl->Release(factory);
     printf("UpDown: the range is kept through COM\n");

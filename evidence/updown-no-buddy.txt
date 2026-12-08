@@ -1,0 +1,15 @@
+Control: UpDown, MSCOMCT2.OCX 6.00.8177, CLSID
+{603C7E80-87C2-11D1-8BE3-0000F8754DA1}
+SHA-256: 8204B2913504C9C921B551D2B028C0171FE11C3EE38DB788517830987BA5B126
+Probe: 32-bit Windows PowerShell STA, direct COM class factory,
+activated in Windows Forms AxHost without other controls on the form.
+
+Orientation defaults to 0 (Int32).
+Setting Orientation to -1, 0, 1, or 2 raises 0x800A017E (error 382).
+BuddyControl initially returns an empty result. An empty string is
+accepted; an unknown name or a numeric value raises 0x800A017C.
+BuddyProperty starts empty. Assigning an empty string, Text, or 7
+raises 0x800A8BAA (error 35754).
+SyncBuddy starts False and accepts False. True raises 0x800A8BAA.
+AutoBuddy starts False and accepts False. True raises 0x800A8BAC
+(error 35756). Both flags remain False after the error.
