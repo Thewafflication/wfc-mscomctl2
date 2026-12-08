@@ -160,6 +160,10 @@ public:
         static_cast<void>(error);
         return S_FALSE;
     }
+
+    virtual HRESULT call(const std::string&, const Index&, VARIANT*, long*) {
+        return S_FALSE;
+    }
 };
 
 // Makes the behaviour of the class called `class_name`; null when the class has
@@ -492,6 +496,23 @@ public:
         if ((flags & DISPATCH_METHOD) != 0 && method) {
             if (result != nullptr) {
                 VariantInit(result);
+            }
+            if (behaviour_ != nullptr) {
+                const Behaviour::Index arguments{
+                    parameters != nullptr ? parameters->rgvarg : nullptr,
+                    parameters != nullptr ? parameters->cArgs : 0};
+                if (arguments.count != 0 && arguments.arguments == nullptr) {
+                    return DISP_E_BADPARAMCOUNT;
+                }
+                long error = 0;
+                const HRESULT handled =
+                    behaviour_->call(member, arguments, result, &error);
+                if (handled == E_FAIL && error != 0) {
+                    return detail::fail(exception, error);
+                }
+                if (handled != S_FALSE) {
+                    return handled;
+                }
             }
             return S_OK;
         }
