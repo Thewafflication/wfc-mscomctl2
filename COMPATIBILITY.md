@@ -85,3 +85,11 @@ records the defaults and HRESULTs from Microsoft MSCOMCT2.OCX
 6.00.8177 in a Windows Forms host with no potential buddy.
 The standalone control reproduces the numeric Automation errors.
 An actual buddy requires a container and remains open.
+
+## DTPicker initial date and format
+
+The [hosted capture](evidence/dtpicker-format.txt) shows that a new
+control starts at midnight on the current local day in short date format
+(1). Setting Format to 0 through 3 changes the selection of format
+without moving Value or clearing CustomFormat. An invalid Format raises
+error 380 and keeps the prior setting. TC-0006 tests both class IDs.

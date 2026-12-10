@@ -1,0 +1,14 @@
+Control: DTPicker {20DD1B9E-87C4-11D1-8BE3-0000F8754DA1}
+Reference: Microsoft MSCOMCT2.OCX 6.00.8177
+SHA-256: 8204B2913504C9C921B551D2B028C0171FE11C3EE38DB788517830987BA5B126
+Host: x86 PowerShell 5.1 STA, WinForms ActiveX host, direct class factory.
+
+At system local time 2026-12-10 09:09:20, a newly created picker gave
+Value 2026-12-10 00:00:00, Hour 0, Minute 0, Second 0, Format 1 and
+CustomFormat empty. Assigning CustomFormat did not change Format.
+
+Format values 0, 1, 2 and 3 succeeded. -1, 4, 5, 8, 9, 16 and 32
+returned 0x800A017C (380) and kept the previous Format. Assigning
+Value 2025-11-05 22:13:45 and CustomFormat [  dddd dd-MM  ] then
+switching Format through 0, 1, 2, 3 and 1 kept the time and the string,
+including leading and trailing spaces, after every change.

@@ -339,13 +339,28 @@ private:
 // while CheckBox is True and the box is cleared; MinDate and MaxDate keep it in
 // range; Day, Month, Year, Hour, Minute, Second and DayOfWeek are its parts
 // (Null when it is Null). A value outside the range is error 380, and a change
-// of Value raises Change. The other properties are stored by the control as
-// for any member.
+// of Value raises Change. Format is a Long enumeration and does not change
+// the date or the saved CustomFormat text.
 class DateTimePickerBehaviour final : public wfc::com::Behaviour {
 public:
     HRESULT put(const std::string& member, const Index&, const VARIANT& value,
                 long* error, std::vector<std::string>* events) override {
         using Part = DateTimePickerModel::Part;
+        if (member == "format") {
+            VARIANT number;
+            VariantInit(&number);
+            const HRESULT converted = VariantChangeType(
+                &number, const_cast<VARIANT*>(&value), 0, VT_I4);
+            if (FAILED(converted)) {
+                *error = converted == DISP_E_OVERFLOW ? 6 : 13;
+                return E_FAIL;
+            }
+            if (number.lVal < 0 || number.lVal > 3) {
+                return refuse(error);
+            }
+            format_ = number.lVal;
+            return S_OK;
+        }
         if (member == "checkbox") {
             VARIANT flag;
             VariantInit(&flag);
@@ -406,6 +421,11 @@ public:
 
     HRESULT get(const std::string& member, const Index&, VARIANT* result,
                 long*) override {
+        if (member == "format") {
+            result->vt = VT_I4;
+            result->lVal = format_;
+            return S_OK;
+        }
         if (is_value_member(member)) {
             if (model_.is_null()) {
                 result->vt = VT_NULL;
@@ -476,7 +496,8 @@ private:
         return S_OK;
     }
 
-    DateTimePickerModel model_{calendar::now()};
+    DateTimePickerModel model_{static_cast<double>(calendar::today())};
+    LONG format_ = 1;
 };
 
 // A FlatScrollBar keeps Min, Max, Value, SmallChange and LargeChange in its

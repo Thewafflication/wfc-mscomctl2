@@ -589,7 +589,29 @@ static VARIANT wfc_null(void) {
 
 /* The behaviour of a DTPicker made through COM: the value and its parts, the
  * range, Null with CheckBox, and Change for an advised sink. */
-static void wfc_check_dtpicker(const wchar_t* dll_path) {
+static void wfc_expect_picker_format(IDispatch* control, LONG expected) {
+    VARIANT result;
+    VariantInit(&result);
+    if (wfc_call(control, L"Format", DISPATCH_PROPERTYGET, NULL, 0, &result,
+                 NULL) != S_OK ||
+        result.vt != VT_I4 || result.lVal != expected) {
+        wfc_check_fail("unexpected Long result for", L"Format");
+    }
+}
+
+static DATE wfc_today(void) {
+    SYSTEMTIME date;
+    DATE value = 0.0;
+    GetLocalTime(&date);
+    date.wHour = date.wMinute = date.wSecond = date.wMilliseconds = 0;
+    if (!SystemTimeToVariantTime(&date, &value)) {
+        wfc_check_fail("cannot convert the local date for", L"DTPicker");
+    }
+    return value;
+}
+
+static void wfc_check_dtpicker(const wchar_t* dll_path,
+                               const wchar_t* clsid_text) {
     typedef HRESULT(__stdcall * get_class_object)(REFCLSID, REFIID, void**);
     HMODULE module = LoadLibraryW(dll_path);
     get_class_object get;
@@ -607,8 +629,11 @@ static void wfc_check_dtpicker(const wchar_t* dll_path) {
         wfc_check_fail("cannot load", dll_path);
     }
     get = (get_class_object)(void*)GetProcAddress(module, "DllGetClassObject");
-    CLSIDFromString(L"{D79C5747-8AEF-5741-9F7E-5445F5777595}", &clsid);
-    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    if (CLSIDFromString(clsid_text, &clsid) != S_OK ||
+        FAILED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED))) {
+        wfc_check_fail("cannot initialize DTPicker for", clsid_text);
+    }
+    const DATE before = wfc_today();
     if (get == NULL ||
         get(&clsid, &IID_IClassFactory, (void**)&factory) != S_OK ||
         factory->lpVtbl->CreateInstance(factory, NULL, &IID_IDispatch,
@@ -621,6 +646,11 @@ static void wfc_check_dtpicker(const wchar_t* dll_path) {
         wfc_check_fail("cannot make a DTPicker in", dll_path);
     }
     memset(&exception, 0, sizeof(exception));
+    const DATE initial = wfc_date_of(control, L"Value");
+    if (initial != before && initial != wfc_today()) {
+        wfc_check_fail("DTPicker did not start at local midnight in", dll_path);
+    }
+    wfc_expect_picker_format(control, 1);
     /* 45000.5 is 2023-03-15 12:00, a Wednesday. */
     args[0] = wfc_date(45000.5);
     if (wfc_call(control, L"_Value", DISPATCH_PROPERTYPUT, args, 1, NULL,
@@ -632,6 +662,41 @@ static void wfc_check_dtpicker(const wchar_t* dll_path) {
     if (sink.count != 1) {
         wfc_check_fail("the same Value raised Change in", dll_path);
     }
+    const wchar_t custom[] = L"  'On' yyyy-MM-dd  ";
+    VariantInit(&args[0]);
+    args[0].vt = VT_BSTR;
+    args[0].bstrVal = SysAllocString(custom);
+    if (!args[0].bstrVal ||
+        wfc_call(control, L"CustomFormat", DISPATCH_PROPERTYPUT, args, 1, NULL,
+                 NULL) != S_OK) {
+        wfc_check_fail("cannot set a custom format in", dll_path);
+    }
+    VariantClear(&args[0]);
+    wfc_expect_picker_format(control, 1);
+    for (LONG format = 0; format <= 3; ++format) {
+        args[0] = wfc_long(format);
+        if (wfc_call(control, L"Format", DISPATCH_PROPERTYPUT, args, 1, NULL,
+                     NULL) != S_OK) {
+            wfc_check_fail("cannot set the format in", dll_path);
+        }
+        wfc_expect_picker_format(control, format);
+    }
+    if (!wfc_refused(wfc_updown_put(control, L"Format", -1, &exception),
+                     &exception) ||
+        !wfc_refused(wfc_updown_put(control, L"Format", 4, &exception),
+                     &exception) ||
+        wfc_date_of(control, L"Value") != 45000.5) {
+        wfc_check_fail("invalid Format did not preserve the date in", dll_path);
+    }
+    wfc_expect_picker_format(control, 3);
+    VariantInit(&result);
+    if (wfc_call(control, L"CustomFormat", DISPATCH_PROPERTYGET, NULL, 0,
+                 &result, NULL) != S_OK ||
+        result.vt != VT_BSTR || !result.bstrVal ||
+        wcscmp(result.bstrVal, custom) != 0) {
+        wfc_check_fail("format changes lost the custom format in", dll_path);
+    }
+    VariantClear(&result);
     if (wfc_short_of(control, L"Day") != 15 ||
         wfc_short_of(control, L"Month") != 3 ||
         wfc_short_of(control, L"Year") != 2023 ||
@@ -689,6 +754,8 @@ static void wfc_check_dtpicker(const wchar_t* dll_path) {
     container->lpVtbl->Release(container);
     control->lpVtbl->Release(control);
     factory->lpVtbl->Release(factory);
+    CoUninitialize();
+    FreeLibrary(module);
     printf("DTPicker: the value and its range are kept through COM\n");
 }
 
@@ -706,6 +773,7 @@ int main(int argc, char** argv) {
     wfc_check_updown(wfc_check_widen(argv[1]));
     wfc_check_flatscrollbar(wfc_check_widen(argv[1]));
     wfc_check_monthview(wfc_check_widen(argv[1]));
-    wfc_check_dtpicker(wfc_check_widen(argv[1]));
+    wfc_check_dtpicker(wfc_check_widen(argv[1]), kClasses[3].clsid);
+    wfc_check_dtpicker(wfc_check_widen(argv[1]), kClasses[3].ms_clsid);
     return 0;
 }

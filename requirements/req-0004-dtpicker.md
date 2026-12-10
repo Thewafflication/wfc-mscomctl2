@@ -2,8 +2,8 @@
 
 **Content type:** Project requirement
 
-**Status:** Proposed (no VB6 reference probe; behavior follows the documented
-control)
+**Status:** Proposed. Standalone initialization and format settings have
+[reference evidence](../evidence/dtpicker-format.txt).
 
 ## Statement
 
@@ -14,7 +14,8 @@ control)
   time as its fraction), and `Format` carries flag bits above its number, which
   are ignored.
 - **Value.** `Value` (the default property) is a Date, or Null while `CheckBox`
-  is True and the box is cleared; without a design value it is now. `Day`,
+  is True and the box is cleared. A new standalone COM control starts at
+  midnight on the current local day. `Day`,
   `Month`, `Year`, `Hour`, `Minute`, `Second` and `DayOfWeek` (1 is Sunday) are
   the parts of `Value`, and are Null when it is Null. Setting a part keeps the
   others as far as the month allows (`Month` 2 on the 31st gives the 28th or
@@ -30,7 +31,9 @@ control)
   (`CustomFormat`, with the codes `yyyy`, `MM`, `dd`, `HH`, `mm`, `ss`, `tt` and
   the others of the system date-time picker). `UpDown` True gives spin arrows in
   place of the drop-down calendar. `CheckBox` and `UpDown` are read when the
-  window is made.
+  window is made. Standalone COM defaults to short date, rejects values
+  outside 0 through 3 with error 380, and preserves the value and custom
+  format string when the format changes.
 - **Events.** `Change` is raised when `Value` changes, by code or by the user
   (and when the box is ticked or cleared); `DropDown` and `CloseUp` bracket the
   calendar.

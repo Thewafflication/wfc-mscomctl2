@@ -1,6 +1,6 @@
 # wfc-mscomctl2: compatibility completion plan
 
-**Status:** Proposed; baseline 2026-12-03. **Version:** 0.6.4.
+**Status:** Proposed; baseline 2026-12-03. **Version:** 0.6.5.
 
 **Reference target:** MSCOMCT2.OCX 6.00.8177.
 
@@ -48,7 +48,8 @@ variance; the milestone status and remaining work are recorded.
 **Progress:** Standalone UpDown checks `Increment` against the archived
 property probe (REQ-0001 and TC-0006). The click model covers numeric limits
 in TC-0002. Standalone MonthView checks three week properties (REQ-0003
-and TC-0006). The
+and TC-0006). DTPicker's initial date and Format range are measured and
+verified through TC-0006. The
 [year-boundary probe](evidence/monthview-year-boundary/README.md) matched
 Microsoft and standalone COM for all 220 observations. The broader
 property, event and appearance comparison is open.
