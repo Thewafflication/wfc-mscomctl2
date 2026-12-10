@@ -1,6 +1,6 @@
 # wfc-mscomctl2: compatibility completion plan
 
-**Status:** Proposed; baseline 2026-12-03. **Version:** 0.6.3.
+**Status:** Proposed; baseline 2026-12-03. **Version:** 0.6.4.
 
 **Reference target:** MSCOMCT2.OCX 6.00.8177.
 

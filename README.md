@@ -3,7 +3,7 @@
 
 ## Current compatibility status
 
-Version 0.6.3. In standalone COM, the default property shares `Value` for
+Version 0.6.4. In standalone COM, the default property shares `Value` for
 FlatScrollBar, MonthView, and DTPicker. FlatScrollBar returns its numeric
 range and step properties as VB `Integer` values.
 UpDown COM accepts a zero `Increment`, rejects negative values and
