@@ -188,6 +188,35 @@ void updown_sync_in(Interpreter& in, ControlObject& self) {
 
 // The form has loaded: a synchronized buddy shows its UpDown's value.
 void comctl_form_loaded(Interpreter& in, InstanceData& form) {
+    // A form file names the ImageList of a control and the buddy of an UpDown;
+    // their properties give the control.
+    FormSupport::for_each_control(form, [&](ControlObject& control) {
+        if (control.comctl == nullptr) {
+            return;
+        }
+        for (const char* member :
+             {"imagelist", "hotimagelist", "disabledimagelist", "icons",
+              "smallicons", "columnheadericons", "buddycontrol"}) {
+            const auto found = control.values.find(member);
+            if (found == control.values.end()) {
+                continue;
+            }
+            const auto* name = std::get_if<std::string>(&found->second);
+            ControlObject* linked =
+                name == nullptr || name->empty()
+                    ? nullptr
+                    : FormSupport::control_named(form, lower_text(*name), -1);
+            if (linked == nullptr) {
+                continue;
+            }
+            if (const auto instance = linked->self.lock()) {
+                found->second = Value{ObjectInstance{instance}};
+                if (linked->class_key == "imagelist") {
+                    linked->values["_bound"] = Value{true};
+                }
+            }
+        }
+    });
     FormSupport::for_each_control(form, [&](ControlObject& control) {
         if (control.class_key == "updown") {
             updown_sync_out(in, control);
