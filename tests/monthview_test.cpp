@@ -65,6 +65,24 @@ int main() {
     expect(model.visible_day(42, first), "the last visible day");
     expect(!model.visible_day(0, first) && !model.visible_day(43, first),
            "VisibleDays outside 1 to 42");
+    // Several months: to the last day shown for the last one (measured).
+    MonthViewModel march(calendar::serial(2001, 3, 15));
+    expect(march.visible_day(77, first, 2) &&
+               first == calendar::serial(2001, 5, 12) &&
+               !march.visible_day(78, first, 2),
+           "VisibleDays of two months");
+    expect(MonthViewModel(calendar::serial(2001, 12, 1))
+                   .visible_day(77, first, 2) &&
+               first == calendar::serial(2002, 2, 9),
+           "VisibleDays into the next year");
+    expect(
+        wfc::mscomctl2::month_size(1, 1, false, false).width == 2700.0 &&
+            wfc::mscomctl2::month_size(2, 3, false, false).width == 8160.0 &&
+            wfc::mscomctl2::month_size(2, 3, false, false).height == 4515.0 &&
+            wfc::mscomctl2::month_size(1, 2, true, false).width == 6180.0 &&
+            wfc::mscomctl2::month_size(1, 1, true, true).width == 3105.0 &&
+            wfc::mscomctl2::month_size(2, 3, true, true).width == 9375.0,
+        "the size of several months");
     model.set_first_day(0x10002);
     expect(model.first_day() == 2, "flag bits above the day are dropped");
     model.set_first_day(9);

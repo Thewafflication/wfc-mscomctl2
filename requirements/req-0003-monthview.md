@@ -22,7 +22,7 @@ events and rendering still need comparison)
   in weeks. Valid inputs are 1–7 for either weekday enumeration and 1–53
   for `Week`. An unsupported value or a date outside the selection range
   raises 380 and leaves `Value` unchanged.
-- **Range.** `MinDate` (default 1 January 1601) and `MaxDate` (default 31
+- **Range.** `MinDate` (default 1 January 1753) and `MaxDate` (default 31
   December 9999): a date outside them, and a `MinDate` above `MaxDate`, raise
   380; moving a limit past `Value` moves `Value` to the limit.
 - **Selection.** `SelStart` and `SelEnd` equal `Value` unless `MultiSelect` is
@@ -53,16 +53,24 @@ events and rendering still need comparison)
   `mvwTitleBtnPrev` 9, `mvwTitleMonth` 10, `mvwTitleYear` 11, `mvwTodayLink`
   12; the values of the installed type library) and sets `Date` when it is on a
   date. `ComputeControlSize(Rows, Columns, Width, Height)` sets the size in
-  twips of that many months. Both ask the system calendar; without a window
-  (scripts) `HitTest` is `mvwNoWhere` and the size is 0.
+  twips of that many months. `HitTest` asks the system calendar; without a
+  window (scripts) it is `mvwNoWhere`.
+- **Several months.** `MonthRows` and `MonthColumns` (1 to 12, else error
+  35776; more than 12 months together raise 35777 and change nothing) show
+  that many months. They, `ShowWeekNumbers` and `BorderStyle` give the control
+  the size of its months: 2700 by 2370 twips for one, 2730 more for each
+  column and 2145 more for each row; each column is 375 wider with week
+  numbers and 30 wider with a border (MS Sans Serif 8.25, measured). A larger
+  font needs more: the window says how much. A new control has the size of one
+  month. `VisibleDays` goes to the last day shown for the last month.
 - **Scripts.** `ui <form>.<control> click|dblclick yyyy-mm-dd`, `select
   yyyy-mm-dd yyyy-mm-dd` and `getdaybold yyyy-mm-dd count`.
 
 ## Known limits
 
-`MonthRows` and `MonthColumns` are stored (the calendar shows one
-month); `DateDblClick` comes only from scripts in the Win32 host; scrolling the
-calendar is not reported.
+`DateDblClick` comes only from scripts in the Win32 host; scrolling the
+calendar is not reported; a new `Font` gives the control its size only with the
+next property that does.
 
 ## Verification
 

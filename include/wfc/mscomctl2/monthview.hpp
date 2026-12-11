@@ -41,6 +41,29 @@ private:
     std::set<long> days_;
 };
 
+// MinDate of a new control (measured; that of a DTPicker is 1601-01-01).
+inline constexpr long kMonthViewFirst = -53688;  // 1753-01-01
+
+// ----- The size
+// ----------------------------------------------------------------
+
+// The size of `rows` by `columns` months in twips (MS Sans Serif 8.25 at 96
+// dots per inch, measured from MSCOMCT2.OCX).
+struct MonthSize {
+    double width{0.0};
+    double height{0.0};
+};
+
+[[nodiscard]] inline MonthSize month_size(const long rows, const long columns,
+                                          const bool week_numbers,
+                                          const bool border) {
+    const auto across = static_cast<double>(std::max(1L, columns));
+    const auto down = static_cast<double>(std::max(1L, rows));
+    const double month =
+        2730.0 + (week_numbers ? 375.0 : 0.0) + (border ? 30.0 : 0.0);
+    return {across * month - 30.0, down * 2145.0 + 225.0};
+}
+
 // ----- The model
 // ---------------------------------------------------------------
 
@@ -109,12 +132,23 @@ public:
         return first_of_month - (weekday - first_day_ + 7) % 7;
     }
 
-    // VisibleDays(index), index 1 to 42; false outside.
-    [[nodiscard]] bool visible_day(const long index, long& date) const {
-        if (index < 1 || index > 42) {
+    // VisibleDays(index), index 1 to 42 for one month; with more of them, to
+    // the last of the 42 days of the last month. False outside.
+    [[nodiscard]] bool visible_day(const long index, long& date,
+                                   const long months = 1) const {
+        const calendar::Parts of = parts();
+        const long month = of.month - 1 + std::max(months, 1L) - 1;
+        const MonthViewModel last = [&] {
+            MonthViewModel model(
+                calendar::serial(of.year + month / 12, month % 12 + 1, 1));
+            model.set_first_day(first_day_);
+            return model;
+        }();
+        const long day = first_visible() + index - 1;
+        if (index < 1 || day > last.first_visible() + 41) {
             return false;
         }
-        date = first_visible() + index - 1;
+        date = day;
         return true;
     }
 
@@ -271,7 +305,7 @@ private:
     long value_;
     long start_;
     long end_;
-    long min_ = calendar::first_date();
+    long min_ = kMonthViewFirst;
     long max_ = calendar::last_date();
     bool multi_ = false;
     long most_ = 7;

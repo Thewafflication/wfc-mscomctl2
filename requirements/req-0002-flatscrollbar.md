@@ -21,13 +21,16 @@ control and the intrinsic scroll bars)
   value. The range and step properties use 16-bit `Integer` values.
   A numeric input outside that type raises overflow (error 6).
 - **Defaults.** `Min` 0, `Max` 32767, `Value` 0, `LargeChange` 1,
-  `SmallChange` 1, `Orientation` 0 (`cc2OrientationVertical`), `Appearance` 0
-  (flat), `Arrows` 0 (both).
-- **Orientation.** `Orientation` is read when the control is created: 1 gives a
-  horizontal bar, 0 a vertical one.
-- **Win32 host.** The control is a system scroll bar. `Appearance`, `Arrows`
-  and `MousePointer` are stored; the bar is drawn in the system style, not the
-  flat style.
+  `SmallChange` 1, `Orientation` 1 (`cc2OrientationHorizontal`), `Appearance` 1
+  (`fsbFlat`), `Arrows` 0 (both), measured from MSCOMCT2.OCX.
+- **Orientation.** 1 gives a horizontal bar, 0 a vertical one. The text host
+  keeps the direction the control was created with.
+- **Win32 host.** The bar fills the control and is drawn as MSCOMCT2.OCX draws
+  it (compared by picture): square arrows of the system's size, a dotted track
+  and a thumb of track * `LargeChange` / (range + 1). `Appearance` 0 draws
+  it in relief, 1 flat and 2 flat with the part under the pointer raised;
+  `Arrows` 1 enables only the left or upper arrow, 2 only the right or lower
+  one, and other values raise error 380. The arrow and page keys move it.
 - **Scripts.** `scroll <control> <value>` (the thumb is dragged to the value)
   and `scrollby <control> <amount>` stand for the user.
 

@@ -284,7 +284,8 @@ struct MonthViewState final : OcxState {
 }
 
 [[nodiscard]] double month_min(ControlObject& self) {
-    return month_date_of(self, "mindate", month_first_date());
+    return month_date_of(self, "mindate",
+                         static_cast<double>(wfc::mscomctl2::kMonthViewFirst));
 }
 
 [[nodiscard]] double month_max(ControlObject& self) {
@@ -357,6 +358,40 @@ void month_store(ControlObject& self,
     return month_model(self).first_day();
 }
 
+// A numeric or Boolean property (1 for True), the default when it is not set.
+[[nodiscard]] long property_or_default(ControlObject& self, const char* name) {
+    const auto found = self.values.find(name);
+    const auto value = found != self.values.end()
+                           ? std::optional<Value>{found->second}
+                           : comctl_default(self.class_key, name);
+    if (!value.has_value()) {
+        return 0;
+    }
+    const auto* flag = std::get_if<bool>(&*value);
+    return flag != nullptr ? static_cast<long>(*flag)
+                           : static_cast<long>(as_double(*value));
+}
+
+// The size of that many months: the measured one, or what the calendar of the
+// window needs for its font when that is more.
+[[nodiscard]] wfc::mscomctl2::MonthSize month_control_size(Interpreter& in,
+                                                           ControlObject& self,
+                                                           const long rows,
+                                                           const long columns) {
+    auto size = wfc::mscomctl2::month_size(
+        rows, columns, property_flag(self, "showweeknumbers"),
+        property_whole(self, "borderstyle") == 1);
+    double width = 0.0;
+    double height = 0.0;
+    if (self.window != ui::kNoWindow &&
+        FormSupport::runtime(in).host->month_size(self.window, rows, columns,
+                                                  width, height)) {
+        size.width = std::max(size.width, width);
+        size.height = std::max(size.height, height);
+    }
+    return size;
+}
+
 // A date argument as a whole serial (a Date, or a number).
 [[nodiscard]] double month_argument(const Value& value) {
     if (const auto* date = std::get_if<DateValue>(&value)) {
@@ -408,14 +443,11 @@ void month_store(ControlObject& self,
             }
             result = Value{static_cast<Int16>(area)};
         } else {
-            double width = 0;
-            double height = 0;
-            if (host != nullptr) {
-                host->month_size(self.window, static_cast<long>(number(0)),
-                                 static_cast<long>(number(1)), width, height);
-            }
-            give(2, Value{static_cast<float>(width)});
-            give(3, Value{static_cast<float>(height)});
+            const auto size =
+                month_control_size(in, self, static_cast<long>(number(0)),
+                                   static_cast<long>(number(1)));
+            give(2, Value{static_cast<float>(size.width)});
+            give(3, Value{static_cast<float>(size.height)});
             result = Value{Empty{}};
         }
         return true;
@@ -446,7 +478,9 @@ void month_store(ControlObject& self,
                 ? 0
                 : static_cast<long>(as_double(arguments[0].value));
         long date = 0;
-        if (!model.visible_day(index, date)) {
+        if (!model.visible_day(index, date,
+                               property_or_default(self, "monthrows") *
+                                   property_or_default(self, "monthcolumns"))) {
             failure = NativeFailure{380, "Invalid property value"};
             return true;
         }
@@ -464,6 +498,21 @@ void month_store(ControlObject& self,
         return false;
     }
     return true;
+}
+
+// Gives the control the size of the months it shows.
+void month_fit(Interpreter& in, ControlObject& self) {
+    const auto size =
+        month_control_size(in, self, property_or_default(self, "monthrows"),
+                           property_or_default(self, "monthcolumns"));
+    self.values["width"] = Value{static_cast<float>(size.width)};
+    self.values["height"] = Value{static_cast<float>(size.height)};
+    if (self.window != ui::kNoWindow) {
+        FormSupport::runtime(in).host->set_bounds(
+            self.window,
+            ui::Rect{number_property(self, "left"),
+                     number_property(self, "top"), size.width, size.height});
+    }
 }
 
 [[nodiscard]] bool monthview_put(Interpreter& in, ControlObject& self,
@@ -505,6 +554,29 @@ void month_store(ControlObject& self,
             return invalid();
         }
         month_store(self, before, model, member);
+        return true;
+    }
+    if (member == "monthrows" || member == "monthcolumns" ||
+        member == "showweeknumbers" || member == "borderstyle") {
+        Value converted = value;
+        if (!coerce_row(in, self, member, converted, failure)) {
+            return true;
+        }
+        if (member.rfind("month", 0) == 0 &&
+            as_double(converted) * number_property(self, member == "monthrows"
+                                                             ? "monthcolumns"
+                                                             : "monthrows") >
+                12.0) {
+            failure = NativeFailure{
+                35777,
+                "A value was specified for MonthRows or MonthColumns that "
+                "would cause the total number of months (i.e. MonthRows * "
+                "MonthCols) to be greater than 12."};
+            return true;
+        }
+        self.values[member] = std::move(converted);
+        comctl_push(in, self);  // the window has its week numbers
+        month_fit(in, self);
         return true;
     }
     if (member == "week" || member == "dayofweek") {
@@ -686,11 +758,13 @@ void monthview_snapshot(ControlObject& self, ui::CommonSnapshot& snapshot) {
     snapshot.date_end = month_sel_end(self);
     snapshot.date_min = month_min(self);
     snapshot.date_max = month_max(self);
-    snapshot.show_today = property_flag(self, "showtoday");
+    snapshot.show_today = property_or_default(self, "showtoday") != 0;
+    snapshot.sunken = property_or_default(self, "appearance") == 1;
+    snapshot.border = property_or_default(self, "borderstyle") == 1;
     snapshot.week_numbers = property_flag(self, "showweeknumbers");
     snapshot.multi_select = property_flag(self, "multiselect");
     snapshot.first_day = month_first_day(self);
-    snapshot.max_select = property_whole(self, "maxselcount");
+    snapshot.max_select = property_or_default(self, "maxselcount");
     calendar_colors(self,
                     {{"backcolor", 0},
                      {"forecolor", 1},
