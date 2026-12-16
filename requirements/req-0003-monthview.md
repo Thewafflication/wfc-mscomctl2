@@ -27,7 +27,8 @@ events and rendering still need comparison)
   380; moving a limit past `Value` moves `Value` to the limit.
 - **Selection.** `SelStart` and `SelEnd` equal `Value` unless `MultiSelect` is
   True, which allows up to `MaxSelCount` days (default 7; a longer range
-  raises 380). Setting `SelStart` leaves a one-day selection; setting `SelEnd`
+  raises 380). `MaxSelCount` below 1 raises 380; another value raises 35784
+  while `MultiSelect` is False. Setting `SelStart` leaves a one-day selection; setting `SelEnd`
   before `SelStart` moves `SelStart`.
 - **Visible days.** `VisibleDays(1)` to `VisibleDays(42)` are the days shown for
   the month of `Value`, starting on `StartOfWeek` (1 Sunday to 7 Saturday;

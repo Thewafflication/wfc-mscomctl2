@@ -104,7 +104,7 @@ struct Parts {
 [[nodiscard]] inline long today() {
     const std::time_t now = std::time(nullptr);
     std::tm local{};
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(__WINE__)
     localtime_s(&local, &now);
 #else
     localtime_r(&now, &local);
@@ -116,7 +116,7 @@ struct Parts {
 [[nodiscard]] inline double time_of_day() {
     const std::time_t now = std::time(nullptr);
     std::tm local{};
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(__WINE__)
     localtime_s(&local, &now);
 #else
     localtime_r(&now, &local);
@@ -172,7 +172,7 @@ struct DateTime {
 [[nodiscard]] inline double now() {
     const std::time_t clock = std::time(nullptr);
     std::tm local{};
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(__WINE__)
     localtime_s(&local, &clock);
 #else
     localtime_r(&clock, &local);

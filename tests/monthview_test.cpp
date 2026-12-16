@@ -120,6 +120,11 @@ int main() {
 
     // MultiSelect with MaxSelCount 3.
     model = MonthViewModel{day};
+    expect(MonthViewModel::max_sel_count_error(0, true) == 380 &&
+               MonthViewModel::max_sel_count_error(-1, false) == 380 &&
+               MonthViewModel::max_sel_count_error(3, false) == 35784 &&
+               MonthViewModel::max_sel_count_error(3, true) == 0,
+           "MaxSelCount is at least 1 and needs MultiSelect");
     model.set_multi_select(true);
     model.set_max_sel_count(3);
     expect(model.set_sel_end(day + 2).valid && model.sel_start() == day &&

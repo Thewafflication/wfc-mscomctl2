@@ -55,8 +55,11 @@ Private Sub Form_Load()
     Debug.Print "auto"; Err.Number
     Err.Clear
     Anim1.Center = True
-    Anim1.BackStyle = 0
-    Debug.Print Anim1.Center; Anim1.BackStyle
+    Debug.Print "center"; Err.Number; Anim1.Center
+    Err.Clear
+    Anim1.BackStyle = 1
+    Debug.Print "backstyle"; Err.Number; Anim1.BackStyle
+    Err.Clear
 End Sub
 
 Private Sub Anim1_Click()

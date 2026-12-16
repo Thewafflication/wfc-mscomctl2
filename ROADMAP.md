@@ -7,7 +7,7 @@ verify their version and status claims against current evidence.
 
 
 Library: **Windows Common Controls-2** (`mscomct2.ocx`), the WFC
-replacement for `mscomct2.ocx`. Current version **0.6.1**, targeting
+replacement for `mscomct2.ocx`. Current version **0.6.5**, targeting
 **MSCOMCT2.OCX 6.00.8177 (Microsoft Common Controls-2, Visual Basic 6.0)**.
 
 The version stays `0.<target major>.<target minor>` until the library matches
@@ -41,7 +41,10 @@ requirement:
       `SelChange`; REQ-0003, corpus 214, `examples/monthview`).
 - [x] MonthView `GetDayBold` (corpus 218).
 - [x] MonthView `HitTest`, `ComputeControlSize` (corpus 220).
-- [ ] MonthView several months (`MonthRows`, `MonthColumns`).
+- [x] MonthView several months (`MonthRows`, `MonthColumns`).
+- [x] The errors measured with Visual Basic 6: `MaxSelCount` (380, and 35784
+      without `MultiSelect`), `Orientation` of UpDown and `Center` and
+      `BackStyle` of Animation (382).
 - [x] DTPicker (Value, Format, CustomFormat, CheckBox, UpDown, `Change`,
       `CloseUp`, `DropDown`; REQ-0004, corpus 215, `examples/dtpicker`).
 - [x] DTPicker callback fields (`Format`, `FormatSize`, `CallbackKeyDown`; corpus
@@ -52,7 +55,7 @@ requirement:
 - [x] `DllGetClassObject` returns a class factory; its objects are late-bound
       (IDispatch) controls built from the member table, without the WFC
       evaluator (`include/wfc/ocx/class_factory.hpp`, tested by
-      `wfc_check_create`). The behaviour is still the evaluator's.
+      `wfc_check_create`). Their rules are listed below.
 - [x] Behaviour moves into the library: UpDown first. `updown.hpp` holds the
       rules (steps, Wrap, the position of the arrows, Min, Max and Value,
       error 380); the evaluator and the COM object both use it
@@ -104,7 +107,7 @@ requirement:
 
 ## Platform track
 
-- [ ] Windows x86, x64, ARM64 (MSVC) passing in CI.
+- [x] Windows x86, x64, ARM64 (MSVC) passing in CI.
 - [ ] Linux x86, x64 and ARM through Winelib (`cmake/winelib.cmake`).
 - [ ] WebAssembly with Emscripten: the member table and its page
       (`web/index.html`).

@@ -18,7 +18,10 @@ The library has type tables and evaluator implementations for five controls,
 with 214 members and 63 events. An archived VB6 probe covers selected
 properties. Standalone DTPicker starts at local midnight in short date
 format and validates `Format` without changing the selected date or
-custom text. Flat scrollbar drawing and multiple MonthView months remain open.
+custom text. `MaxSelCount` of MonthView, `Orientation` of UpDown and `Center` and
+`BackStyle` of Animation raise the errors measured with Visual Basic 6.
+MonthView shows several months. The flat drawing of FlatScrollBar remains
+open.
 
 See the [completion plan](COMPLETION-PLAN.md) for milestones, increments,
 evidence and exit criteria; the [M1 evidence inventory](M1-EVIDENCE.md)
@@ -110,8 +113,10 @@ the DLL as in-process server. `WFC_REGISTER_SCOPE=user|machine` picks the
 registry. With `WFC_REGISTER_MICROSOFT_IDS=1` the controls are also served under
 the Microsoft ProgIDs and class ids (`MSComCtl2.DTPicker.2` and so on; they
 come from the type library of the installed component, so they are checked);
-what was registered there before is saved and restored by `regsvr32 /u`. The
+what was registered there before is saved and restored by `regsvr32 /u`.
+
 `DllGetClassObject` returns a class factory whose objects are late-bound
-(IDispatch) controls built from the member table: a property keeps the value
-it is given and a method is accepted, with no WFC evaluator; the behaviour of
-the controls is still implemented by the evaluator of WFC.
+(IDispatch) controls built from the member table. They need no WFC evaluator:
+the rules of the five controls come from the same headers the evaluator uses
+(`src/com_behaviour.hpp`). The objects draw no window, so the events of the
+user's input need the WFC host.

@@ -36,7 +36,8 @@ still needs reference comparison)
   reading `Value` takes the number the buddy holds, kept inside `Min` and
   `Max` (a buddy that holds no number leaves `Value` as it is).
 - **Win32 host.** The control is a system up-down control
-  (`msctls_updown32`), vertical or horizontal (`Orientation` 1), with the range,
+  (`msctls_updown32`), vertical or horizontal (`Orientation` 1,
+  set at design time: a write at run time raises 382), with the range,
   the position, `Wrap` and `Increment` of the model; a click on an arrow runs
   the same handling as the scripted `ui <control> up|down`.
 - **Scripts.** `ui <form>.<control> up` and `ui <form>.<control> down` stand for

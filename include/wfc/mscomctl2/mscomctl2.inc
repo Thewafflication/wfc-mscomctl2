@@ -556,6 +556,27 @@ void month_fit(Interpreter& in, ControlObject& self) {
         month_store(self, before, model, member);
         return true;
     }
+    if (member == "maxselcount") {
+        Value converted = value;
+        if (!coerce_row(in, self, member, converted, failure)) {
+            return true;
+        }
+        const long refused =
+            wfc::mscomctl2::MonthViewModel::max_sel_count_error(
+                static_cast<long>(as_double(converted)),
+                property_flag(self, "multiselect"));
+        if (refused == 380) {
+            return invalid();
+        }
+        if (refused != 0) {
+            failure = NativeFailure{static_cast<int>(refused),
+                                    "Can't set MaxSelCount property when "
+                                    "MultiSelect = False."};
+            return true;
+        }
+        self.values[member] = std::move(converted);
+        return true;
+    }
     if (member == "monthrows" || member == "monthcolumns" ||
         member == "showweeknumbers" || member == "borderstyle") {
         Value converted = value;

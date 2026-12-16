@@ -107,6 +107,15 @@ public:
     [[nodiscard]] long first_day() const { return first_day_; }
 
     void set_multi_select(const bool multi) { multi_ = multi; }
+    // MaxSelCount = wanted by a program: 0, or the error Visual Basic 6 raises
+    // (measured, WFC's control-probe-6).
+    [[nodiscard]] static constexpr long max_sel_count_error(const long wanted,
+                                                            const bool multi) {
+        if (wanted < 1) {
+            return 380;
+        }
+        return multi ? 0 : 35784;  // only with MultiSelect
+    }
     void set_max_sel_count(const long most) { most_ = std::max(1L, most); }
 
     // The first day of the week, 1 (Sunday) to 7; anything else is Sunday. A

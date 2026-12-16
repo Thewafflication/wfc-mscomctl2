@@ -19,7 +19,8 @@ control)
   an end of -1 is the last). `Play` with no clip loaded does nothing. `Stop`
   halts it and `Close` unloads the file.
 - **Appearance.** `Center` centres the clip in the control; `BackStyle` 0 draws
-  it with a transparent background. Both default to the VB6 values (False, 1).
+  it with a transparent background. They are set at design time: a write at run
+  time raises 382. They default to False and 0, as in VB6.
 - **Events.** `Click` and `DblClick` are the ordinary mouse events.
 - **Win32 host.** The control is the system animation control
   (`SysAnimate32`) with `ACS_CENTER` and `ACS_TRANSPARENT` from the properties;

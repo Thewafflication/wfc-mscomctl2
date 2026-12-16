@@ -553,6 +553,14 @@ static void wfc_check_monthview(const wchar_t* dll_path) {
                      &exception)) {
         wfc_check_fail("VisibleDays(43) was not error 380 in", dll_path);
     }
+    args[0] = wfc_long(3);
+    if (wfc_call(control, L"MaxSelCount", DISPATCH_PROPERTYPUT, args, 1, NULL,
+                 &exception) != DISP_E_EXCEPTION ||
+        (exception.scode & 0xFFFF) != 35784) {
+        wfc_check_fail("MaxSelCount without MultiSelect was accepted in",
+                       dll_path);
+    }
+    wfc_refused(E_FAIL, &exception); /* frees the texts */
     /* MultiSelect with MaxSelCount 3. */
     args[0] = wfc_bool(1);
     wfc_call(control, L"MultiSelect", DISPATCH_PROPERTYPUT, args, 1, NULL,
@@ -759,6 +767,42 @@ static void wfc_check_dtpicker(const wchar_t* dll_path,
     printf("DTPicker: the value and its range are kept through COM\n");
 }
 
+/* Center and BackStyle of an Animation are refused at run time. */
+static void wfc_check_animation(const wchar_t* dll_path) {
+    typedef HRESULT(__stdcall * get_class_object)(REFCLSID, REFIID, void**);
+    static const wchar_t* const kFixed[] = {L"Center", L"BackStyle"};
+    HMODULE module = LoadLibraryW(dll_path);
+    get_class_object get;
+    CLSID clsid;
+    IClassFactory* factory = NULL;
+    IDispatch* control = NULL;
+    EXCEPINFO exception;
+    size_t i;
+    if (module == NULL) {
+        wfc_check_fail("cannot load", dll_path);
+    }
+    get = (get_class_object)(void*)GetProcAddress(module, "DllGetClassObject");
+    CLSIDFromString(kClasses[0].clsid, &clsid);
+    if (get == NULL ||
+        get(&clsid, &IID_IClassFactory, (void**)&factory) != S_OK ||
+        factory->lpVtbl->CreateInstance(factory, NULL, &IID_IDispatch,
+                                        (void**)&control) != S_OK) {
+        wfc_check_fail("no Animation in", dll_path);
+    }
+    for (i = 0; i < sizeof(kFixed) / sizeof(kFixed[0]); ++i) {
+        memset(&exception, 0, sizeof(exception));
+        if (wfc_updown_put(control, kFixed[i], 1, &exception) !=
+                DISP_E_EXCEPTION ||
+            (exception.scode & 0xFFFF) != 382) {
+            wfc_check_fail("not refused at run time:", kFixed[i]);
+        }
+        wfc_refused(E_FAIL, &exception); /* frees the texts */
+    }
+    control->lpVtbl->Release(control);
+    factory->lpVtbl->Release(factory);
+    printf("Animation: Center and BackStyle are refused at run time\n");
+}
+
 int main(int argc, char** argv) {
     int checked = wfc_check_dll(argc, argv, L"mscomctl2", kClasses,
                                 sizeof(kClasses) / sizeof(kClasses[0]));
@@ -772,6 +816,7 @@ int main(int argc, char** argv) {
     }
     wfc_check_updown(wfc_check_widen(argv[1]));
     wfc_check_flatscrollbar(wfc_check_widen(argv[1]));
+    wfc_check_animation(wfc_check_widen(argv[1]));
     wfc_check_monthview(wfc_check_widen(argv[1]));
     wfc_check_dtpicker(wfc_check_widen(argv[1]), kClasses[3].clsid);
     wfc_check_dtpicker(wfc_check_widen(argv[1]), kClasses[3].ms_clsid);

@@ -1,6 +1,6 @@
 # wfc-mscomctl2: compatibility with mscomct2.ocx
 
-Target: **MSCOMCT2.OCX 6.00.8177 (Microsoft Common Controls-2, Visual Basic 6.0)**. Library version: **0.6.2**.
+Target: **MSCOMCT2.OCX 6.00.8177 (Microsoft Common Controls-2, Visual Basic 6.0)**. Library version: **0.6.5** and the changes since.
 
 Generated from the type library of the installed `MSCOMCT2.OCX` (file version
 6.00.8177), retained in WFC as `evidence/reference/mscomct2-2.0-type-library.json`.
@@ -23,11 +23,11 @@ dispatch id.
 
 | Control | Status |
 | --- | --- |
-| UpDown | Implemented ([REQ-0001](requirements/req-0001-updown.md)): defaults, range and `Change`, `UpClick`/`DownClick`, `Increment`, `Wrap`, both orientations, the Win32 up-down control. The buddy (`BuddyControl`, `BuddyProperty`, `SyncBuddy`, `AutoBuddy`) follows `Value`. |
+| UpDown | Implemented ([REQ-0001](requirements/req-0001-updown.md)): defaults, range and `Change`, `UpClick`/`DownClick`, `Increment`, `Wrap`, both orientations (`Orientation` is set at design time; a write raises 382), the Win32 up-down control. The buddy (`BuddyControl`, `BuddyProperty`, `SyncBuddy`, `AutoBuddy`) follows `Value`. |
 | FlatScrollBar | Implemented ([REQ-0002](requirements/req-0002-flatscrollbar.md)): behaves as the intrinsic scroll bars (range, `Change`, `Scroll`, both orientations) on a system scroll bar; `Appearance` and `Arrows` are stored, the flat style is not drawn yet. |
-| MonthView | Implemented ([REQ-0003](requirements/req-0003-monthview.md)): `Value` and its parts, `MinDate`/`MaxDate`, `MultiSelect` with `MaxSelCount`, `VisibleDays`, `DayBold`, `GetDayBold`, `HitTest`, `ComputeControlSize`, the calendar colours, `SelChange` (with `Cancel`), `DateClick`, `DateDblClick`, the system month calendar. `HitTest` and `ComputeControlSize` ask the system calendar (corpus 220). |
+| MonthView | Implemented ([REQ-0003](requirements/req-0003-monthview.md)): `Value` and its parts, `MinDate`/`MaxDate`, `MultiSelect` with `MaxSelCount` (below 1 is 380; without `MultiSelect` 35784), `MonthRows` and `MonthColumns`, `VisibleDays`, `DayBold`, `GetDayBold`, `HitTest`, `ComputeControlSize`, the calendar colours, `SelChange` (with `Cancel`), `DateClick`, `DateDblClick`, the system month calendar. `HitTest` and `ComputeControlSize` ask the system calendar (corpus 220). |
 | DTPicker | Implemented ([REQ-0004](requirements/req-0004-dtpicker.md)): `Value` (a Date or Null) and its parts, `MinDate`/`MaxDate`, `Format`, `CustomFormat`, `CheckBox`, `UpDown`, `Change`, `DropDown`, `CloseUp`, the system date-time picker. The callback events (`Format`, `FormatSize`, `CallbackKeyDown`) are raised; the calendar colours apply to the drop-down calendar. |
-| Animation | Implemented ([REQ-0005](requirements/req-0005-animation.md)): `Open` (53 and 5 errors), `Play`, `Stop`, `Close`, `AutoPlay`, `Center`, `BackStyle`, `Click`, `DblClick`, the system animation control. |
+| Animation | Implemented ([REQ-0005](requirements/req-0005-animation.md)): `Open` (53 and 5 errors), `Play`, `Stop`, `Close`, `AutoPlay`, `Center` and `BackStyle` (set at design time; a write raises 382), `Click`, `DblClick`, the system animation control. |
 
 WFC's archived property probe in
 `evidence/reference/control-probe-2/vb6-reference.txt` records UpDown accepting
@@ -48,13 +48,17 @@ of FlatScrollBar, MonthView, and DTPicker. FlatScrollBar range and step
 properties use the captured 16-bit `Integer` type. TC-0006 covers cross
 reads and writes, range errors, and Integer overflow.
 
+WFC compares the scalar properties of the five controls with the answers of
+MSCOMCT2.OCX under Visual Basic 6 (`control-probe-2` and `control-probe-6` in
+its `evidence/reference`). No known difference remains but the date of the day.
+
 ## Registration
 
 | Item | WFC | Microsoft |
 | --- | --- | --- |
 | ProgID and class id | `WFC.MSComCtl2.<Class>`, a UUID derived from the ProgID | `MSComCtl2.<Class>.2`, the class id above |
 | Selected by | the default | `WFC_REGISTER_MICROSOFT_IDS=1` (the previous server is saved and restored on unregister) |
-| COM creation | `DllGetClassObject` returns a class factory for listed classes; objects expose table-driven `IDispatch` | n/a |
+| COM creation | `DllGetClassObject` returns a class factory for listed classes; objects are `IDispatch` controls with the rules of `src/com_behaviour.hpp` | n/a |
 
 ## How it is checked
 

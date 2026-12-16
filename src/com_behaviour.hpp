@@ -193,6 +193,12 @@ public:
                                                              : refuse(error);
             }
             if (member == "maxselcount") {
+                if (const long refused = MonthViewModel::max_sel_count_error(
+                        number.lVal, model_.multi_select());
+                    refused != 0) {
+                    *error = refused;
+                    return E_FAIL;
+                }
                 model_.set_max_sel_count(number.lVal);
                 return S_OK;
             }
@@ -567,9 +573,29 @@ private:
     ScrollBarModel model_;
 };
 
-// The behaviour of the class called `class_name`, none for most of them yet.
+// Center and BackStyle of an Animation are set at design time only.
+class AnimationBehaviour final : public wfc::com::Behaviour {
+public:
+    HRESULT put(const std::string& member, const Index&, const VARIANT&,
+                long* error, std::vector<std::string>*) override {
+        if (member == "center" || member == "backstyle") {
+            *error = 382;
+            return E_FAIL;
+        }
+        return S_FALSE;
+    }
+
+    HRESULT get(const std::string&, const Index&, VARIANT*, long*) override {
+        return S_FALSE;
+    }
+};
+
+// The behaviour of the class called `class_name`.
 inline std::unique_ptr<wfc::com::Behaviour> make_behaviour(
     const char* class_name) {
+    if (_stricmp(class_name, "Animation") == 0) {
+        return std::make_unique<AnimationBehaviour>();
+    }
     if (_stricmp(class_name, "UpDown") == 0) {
         return std::make_unique<UpDownBehaviour>();
     }
