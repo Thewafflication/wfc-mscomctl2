@@ -14,8 +14,8 @@ Five classes, 214 members and 63
 events are listed in [COMPATIBILITY.md](COMPATIBILITY.md). All five have WFC
 evaluator behavior. The DLL factory provides COM models for UpDown,
 FlatScrollBar, MonthView and DTPicker. Animation uses generic dispatch
-storage. FlatScrollBar flat drawing, multiple MonthView months and
-Microsoft runtime comparisons remain open.
+storage. WFC compares the scalar properties with MSCOMCT2.OCX
+(`control-probe-2` and `control-probe-6`).
 
 TC-0006 checks that FlatScrollBar, MonthView and DTPicker share `Value`
 with the captured default member (dispatch ID 0). The DLL test also

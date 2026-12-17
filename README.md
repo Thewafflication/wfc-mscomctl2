@@ -20,8 +20,8 @@ properties. Standalone DTPicker starts at local midnight in short date
 format and validates `Format` without changing the selected date or
 custom text. `MaxSelCount` of MonthView, `Orientation` of UpDown and `Center` and
 `BackStyle` of Animation raise the errors measured with Visual Basic 6.
-MonthView shows several months. The flat drawing of FlatScrollBar remains
-open.
+MonthView shows several months, and FlatScrollBar is drawn in its three styles
+(`Appearance`, `Arrows`) by the window host of WFC.
 
 See the [completion plan](COMPLETION-PLAN.md) for milestones, increments,
 evidence and exit criteria; the [M1 evidence inventory](M1-EVIDENCE.md)

@@ -8,8 +8,7 @@
 
 The library has type tables for five controls with 214 members and 63 events.
 All five have evaluator implementations. The archived VB6 property probe
-provides comparison data for M2.1. Flat scrollbar drawing and multiple
-MonthView months remain open.
+provides comparison data for M2.1.
 
 This plan defines proposed work, not a claim that compatibility has been
 measured. Scope changes and variances require the relevant owner decision.
@@ -59,7 +58,7 @@ variance; the milestone status and remaining work are recorded.
 
 ### M3: Control completion
 
-- [ ] **M3.1** Implement flat FlatScrollBar drawing and several MonthView
+- [x] **M3.1** Implement flat FlatScrollBar drawing and several MonthView
   months.
 - [ ] **M3.2** Close remaining buddy, callback, animation and input gaps
   established by probes.

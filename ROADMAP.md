@@ -36,7 +36,7 @@ requirement:
 - [x] UpDown buddy: `BuddyControl`, `BuddyProperty`, `SyncBuddy`, `AutoBuddy` (corpus 213).
 - [x] FlatScrollBar (Min, Max, Value, LargeChange, SmallChange, Orientation,
       `Change`, `Scroll`; REQ-0002, corpus 212, `examples/flatscrollbar`).
-- [ ] FlatScrollBar drawn in the flat style (`Appearance`, `Arrows`).
+- [x] FlatScrollBar drawn in the flat style (`Appearance`, `Arrows`).
 - [x] MonthView (Value, the date range, selections, `DateClick`, `DateDblClick`,
       `SelChange`; REQ-0003, corpus 214, `examples/monthview`).
 - [x] MonthView `GetDayBold` (corpus 218).
