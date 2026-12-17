@@ -40,7 +40,7 @@
     \item Compare the Immediate-window output with \texttt{215-mscomctl2-dtpicker.debug} and standard output with the empty \texttt{215-mscomctl2-dtpicker.expected}.
   \end{enumerate}}
 \def\TCExpectedResult{%
-  Error 380 for Hour 24, a day beyond the month, a date outside the range, Null without CheckBox and a part of Null; Change is printed once for each change of Value (and for clearing the box); DropDown and CloseUp bracket the calendar. Both outputs equal the stored files.}
+  Error 380 for Hour 24, a day beyond the month, a date outside the range, Null without CheckBox and a part of Null; Change is printed for the changes of the script and not for those of Form\_Load; DropDown and CloseUp bracket the calendar. Both outputs equal the stored files.}
 \def\TCPostConditions{%
   No files are written; the interpreter's windows are closed by the script.}
 

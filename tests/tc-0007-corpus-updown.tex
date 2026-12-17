@@ -40,7 +40,7 @@
     \item Compare the output of the Immediate window (Debug.Print) with \texttt{211-mscomctl2-updown.debug} and standard output with \texttt{211-mscomctl2-updown.expected} (empty).
   \end{enumerate}}
 \def\TCExpectedResult{%
-  The first line shows the values of the form file (\texttt{1 5 2 1 False UpDown}, with the spacing of Debug.Print); setting Value 9 reports error 380 and leaves Value at 3 (\texttt{high 380 3}); Min 7 is accepted above Max (\texttt{min 0 7}); each click prints \texttt{up1} or \texttt{down1} and, when Value changed, \texttt{change1} (likewise \texttt{up2}, \texttt{down2} and \texttt{change2}), in the order of the script. Both outputs equal the stored files exactly.}
+  The first line shows the values of the form file (\texttt{1 5 2 1 False UpDown}, with the spacing of Debug.Print); setting Value 9 reports error 380 and leaves Value at 3 (\texttt{high 380 3}); Min 7 is accepted above Max (\texttt{min 0 7}); each click prints \texttt{change1}, also at the end of the range, and then \texttt{up1} or \texttt{down1} (likewise \texttt{change2}, \texttt{up2} and \texttt{down2}), in the order of the script. Both outputs equal the stored files exactly.}
 \def\TCPostConditions{%
   No files are written; the interpreter's windows are closed by the script.}
 

@@ -350,7 +350,7 @@ private:
 class DateTimePickerBehaviour final : public wfc::com::Behaviour {
 public:
     HRESULT put(const std::string& member, const Index&, const VARIANT& value,
-                long* error, std::vector<std::string>* events) override {
+                long* error, std::vector<std::string>*) override {
         using Part = DateTimePickerModel::Part;
         if (member == "format") {
             VARIANT number;
@@ -381,14 +381,14 @@ public:
         if (is_value_member(member)) {
             if (value.vt == VT_NULL) {
                 const auto outcome = model_.set_null();
-                return finish(outcome, error, events);
+                return finish(outcome, error);
             }
             double date = 0;
             if (!to_date(value, date)) {
                 *error = 13;
                 return E_FAIL;
             }
-            return finish(model_.set_value(date), error, events);
+            return finish(model_.set_value(date), error);
         }
         if (member == "mindate" || member == "maxdate") {
             double date = 0;
@@ -420,7 +420,7 @@ public:
                                           : member == "minute" ? Part::Minute
                                                                : Part::Second,
                                           number.lVal),
-                          error, events);
+                          error);
         }
         return S_FALSE;
     }
@@ -491,15 +491,10 @@ private:
         return E_FAIL;
     }
 
+    // Only the user's changes raise Change.
     static HRESULT finish(const DateTimePickerModel::Outcome& outcome,
-                          long* error, std::vector<std::string>* events) {
-        if (!outcome.valid) {
-            return refuse(error);
-        }
-        if (outcome.changed) {
-            events->push_back("Change");
-        }
-        return S_OK;
+                          long* error) {
+        return outcome.valid ? S_OK : refuse(error);
     }
 
     DateTimePickerModel model_{static_cast<double>(calendar::today())};

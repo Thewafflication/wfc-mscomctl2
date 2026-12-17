@@ -10,10 +10,9 @@
 // ----- UpDown ----------------------------------------------------------------
 //
 // A pair of arrows that steps Value by Increment between Min and Max. A click
-// on the up arrow raises UpClick, one on the down arrow DownClick, and each
-// raises Change when the value changed. With Wrap the value goes round from
-// Max to Min and back. The behaviour follows the documented control (there is
-// no reference probe of the Microsoft control yet, see COMPATIBILITY.md).
+// raises Change and then UpClick or DownClick. With Wrap the value goes round
+// from Max to Min and back. Measured with Visual Basic 6 (control-probe-8 of
+// the WFC repository).
 
 // The properties of the control as the library's model of its behaviour
 // (wfc/mscomctl2/updown.hpp).
@@ -26,41 +25,109 @@
         control_flag(self, "wrap")};
 }
 
-// The user clicks an arrow (a scripted `ui <control> up|down`), or the host
-// reports the new position of the arrows (`position <value>`).
+// Shows the window what the program made of its own input.
+void answer_host(Interpreter& in, ControlObject& self) {
+    const bool echoed = self.comctl != nullptr && self.comctl->from_host;
+    ComctlSupport::from_host(self, false);
+    comctl_push(in, self);
+    ComctlSupport::from_host(self, echoed);
+}
+
+// The user clicks an arrow (a scripted `ui <control> up|down`). The window
+// tells `step up|down`, again and again while the arrow is held down, and
+// `release up|down`: Value follows the first, the Click event the second.
 [[nodiscard]] bool updown_input(Interpreter& in, ControlObject& self,
                                 const std::string& action,
                                 const std::string& rest) {
-    if (action != "up" && action != "down" && action != "position") {
+    const bool part = action == "step" || action == "release";
+    const std::string& arrow = part ? rest : action;
+    if (arrow != "up" && arrow != "down") {
         return true;
     }
+    const bool up = arrow == "up";
+    const char* const click = up ? "UpClick" : "DownClick";
+    if (action == "release") {
+        return raise_event(in, self, click, {});
+    }
+    updown_sync_in(in, self);
     wfc::mscomctl2::UpDownModel model = updown_model(self);
-    const auto outcome = action == "position"
-                             ? model.position(std::atol(rest.c_str()))
-                             : model.click(action == "up");
-    if (outcome.changed) {
+    if (model.click(up).changed) {
         self.values["value"] = Value{static_cast<Integer>(model.value())};
         updown_sync_out(in, self);
+        answer_host(in, self);
+        if (!raise_event(in, self, "Change", {})) {
+            return false;
+        }
     }
-    if (!raise_event(in, self, outcome.up ? "UpClick" : "DownClick", {})) {
-        return false;
-    }
-    if (outcome.changed) {
-        return raise_event(in, self, "Change", {});
-    }
-    return true;
+    return part || raise_event(in, self, click, {});
 }
 
 // ----- The buddy of an UpDown -----------------------------------------------
 //
-// BuddyControl names (or is) a control whose BuddyProperty follows Value while
-// SyncBuddy is True: the arrows write Value to the buddy, and reading Value
-// takes the number the buddy holds. With AutoBuddy the buddy is the control
-// before the UpDown in the form's creation order. In a .frm file BuddyControl
-// is the buddy's name and BuddyProperty a dispatch id, which stands for the
-// buddy's default property.
+// BuddyControl is a control whose BuddyProperty follows Value while SyncBuddy
+// is True: a new Value goes to the buddy, and an arrow starts from the number
+// the buddy holds. With AutoBuddy the buddy is the control before the UpDown
+// in the tab order, or the one after it when there is none. The UpDown sits at
+// the edge of its buddy, which gives up the room for it. In a .frm file
+// BuddyControl is the buddy's name and BuddyProperty a dispatch id, which
+// stands for the buddy's default property; the places are those saved.
 
 namespace {
+
+// The width of the arrows beside a buddy, in twips.
+constexpr double kUpDownWidth = 255.0;
+
+struct UpDownState final : OcxState {
+    bool placed{};    // beside its buddy
+    bool left{};      // at its left edge
+    double own[4]{};  // Left, Top, Width and Height without a buddy, in twips
+};
+
+[[nodiscard]] UpDownState& updown_state(ControlObject& self) {
+    auto& slot = state_of(self).ocx;
+    if (slot == nullptr) {
+        slot = std::make_shared<UpDownState>();
+    }
+    return static_cast<UpDownState&>(*slot);
+}
+
+// The place of a control in the tab order: TabIndex, or without one (a form
+// file written by hand) the order of the controls. -1: not in the tab order.
+[[nodiscard]] double tab_place(const ControlObject& control) {
+    const auto found = control.values.find("tabindex");
+    if (found != control.values.end()) {
+        return as_double(found->second);
+    }
+    return ui::find_member(*control.cls, "tabindex", 'l') != nullptr ||
+                   control.class_key == "updown"
+               ? static_cast<double>(control.order)
+               : -1.0;
+}
+
+// The buddy AutoBuddy finds.
+[[nodiscard]] ControlObject* updown_neighbour(ControlObject& self) {
+    const auto form = self.form.lock();
+    if (form == nullptr) {
+        return nullptr;
+    }
+    const double own = tab_place(self);
+    ControlObject* before = nullptr;
+    ControlObject* after = nullptr;
+    FormSupport::for_each_control(*form, [&](ControlObject& other) {
+        const double place = tab_place(other);
+        if (place < 0.0 || &other == &self || other.class_key == "updown") {
+            return;
+        }
+        if (place < own) {
+            if (before == nullptr || place > tab_place(*before)) {
+                before = &other;
+            }
+        } else if (after == nullptr || place < tab_place(*after)) {
+            after = &other;
+        }
+    });
+    return before != nullptr ? before : after;
+}
 
 [[nodiscard]] ControlObject* updown_buddy(ControlObject& self) {
     const auto form = self.form.lock();
@@ -68,26 +135,27 @@ namespace {
         return nullptr;
     }
     const auto found = self.values.find("buddycontrol");
-    if (found != self.values.end()) {
-        if (ControlObject* object = control_of(found->second)) {
-            return object;
-        }
-        if (const auto* name = std::get_if<std::string>(&found->second);
-            name != nullptr && !name->empty()) {
-            return FormSupport::control_named(*form, lower_text(*name), -1);
-        }
-    }
-    if (!control_flag(self, "autobuddy")) {
+    if (found == self.values.end()) {
         return nullptr;
     }
-    ControlObject* previous = nullptr;
-    FormSupport::for_each_control(*form, [&](ControlObject& candidate) {
-        if (candidate.order < self.order && candidate.focusable() &&
-            (previous == nullptr || candidate.order > previous->order)) {
-            previous = &candidate;
-        }
-    });
-    return previous;
+    if (ControlObject* object = control_of(found->second)) {
+        return object;
+    }
+    const auto* name = std::get_if<std::string>(&found->second);
+    if (name == nullptr || name->empty()) {
+        return nullptr;
+    }
+    const std::string wanted = lower_text(*name);
+    if (ControlObject* single = FormSupport::control_named(*form, wanted, -1)) {
+        return single;
+    }
+    // BuddyIndex is the element of a control array.
+    const auto element = self.values.find("buddyindex");
+    return element == self.values.end()
+               ? nullptr
+               : FormSupport::control_named(
+                     *form, wanted,
+                     static_cast<long>(as_double(element->second)));
 }
 
 // The buddy's property as a lower-case name: BuddyProperty when it is a name,
@@ -108,14 +176,89 @@ namespace {
     return default_property_of(buddy.class_key);
 }
 
-}  // namespace
+// Moves a control to a place in twips.
+void updown_move(Interpreter& in, ControlObject& control, const double left,
+                 const double top, const double width, const double height) {
+    double sx = 1.0;
+    double sy = 1.0;
+    double ox = 0.0;
+    double oy = 0.0;
+    static_cast<void>(FormSupport::geometry_scale(control, sx, sy, ox, oy));
+    const std::pair<const char*, double> places[] = {{"left", left * sx + ox},
+                                                     {"top", top * sy + oy},
+                                                     {"width", width * sx},
+                                                     {"height", height * sy}};
+    for (const auto& [member, place] : places) {
+        NativeFailure ignored;
+        std::vector<CallArgument> none;
+        static_cast<void>(control.put(
+            in, member, none, Value{static_cast<float>(place)}, ignored));
+    }
+}
 
-// The arrows changed Value: the buddy follows.
-void updown_sync_out(Interpreter& in, ControlObject& self) {
-    if (!control_flag(self, "syncbuddy")) {
+// The buddy gets its room back.
+void updown_leave(Interpreter& in, ControlObject& self) {
+    UpDownState& state = updown_state(self);
+    ControlObject* buddy = updown_buddy(self);
+    if (!std::exchange(state.placed, false) || buddy == nullptr) {
         return;
     }
+    updown_move(
+        in, *buddy,
+        number_property(*buddy, "left") - (state.left ? kUpDownWidth : 0.0),
+        number_property(*buddy, "top"),
+        number_property(*buddy, "width") + kUpDownWidth,
+        number_property(*buddy, "height"));
+    updown_move(in, self, state.own[0], state.own[1], state.own[2],
+                state.own[3]);
+}
+
+// The UpDown goes to the edge of its buddy that Alignment names.
+void updown_join(Interpreter& in, ControlObject& self) {
+    UpDownState& state = updown_state(self);
     ControlObject* buddy = updown_buddy(self);
+    if (buddy == nullptr || state.placed) {
+        return;
+    }
+    int at = 0;
+    for (const char* member : {"left", "top", "width", "height"}) {
+        state.own[at++] = number_property(self, member);
+    }
+    state.placed = true;
+    state.left = number_property(self, "alignment") == 0.0;
+    const double left = number_property(*buddy, "left");
+    const double top = number_property(*buddy, "top");
+    const double height = number_property(*buddy, "height");
+    const double width =
+        std::max(0.0, number_property(*buddy, "width") - kUpDownWidth);
+    updown_move(in, *buddy, state.left ? left + kUpDownWidth : left, top, width,
+                height);
+    updown_move(in, self, state.left ? left : left + width, top, kUpDownWidth,
+                height);
+}
+
+// Another buddy, or none: it is shown through its own default property.
+void updown_take_buddy(Interpreter& in, ControlObject& self,
+                       const ControlObject* buddy) {
+    updown_leave(in, self);
+    self.values["buddyproperty"] = Value{std::string{}};
+    if (buddy == nullptr) {
+        self.values["buddycontrol"] = Value{std::string{}};
+        self.values["syncbuddy"] = Value{false};
+        return;
+    }
+    if (const auto instance = buddy->self.lock()) {
+        self.values["buddycontrol"] = Value{ObjectInstance{instance}};
+        updown_join(in, self);
+    }
+}
+
+}  // namespace
+
+// Value has been set or stepped: the buddy follows.
+void updown_sync_out(Interpreter& in, ControlObject& self) {
+    ControlObject* buddy =
+        control_flag(self, "syncbuddy") ? updown_buddy(self) : nullptr;
     if (buddy == nullptr) {
         return;
     }
@@ -132,58 +275,154 @@ void updown_sync_out(Interpreter& in, ControlObject& self) {
     static_cast<void>(buddy->put(in, property, none, wanted, ignored));
 }
 
-// Reading Value: the number the buddy holds, kept inside Min and Max.
+// An arrow starts from the number the buddy holds; what is no number is 0.
 void updown_sync_in(Interpreter& in, ControlObject& self) {
-    if (!control_flag(self, "syncbuddy")) {
-        return;
-    }
-    ControlObject* buddy = updown_buddy(self);
+    ControlObject* buddy =
+        control_flag(self, "syncbuddy") ? updown_buddy(self) : nullptr;
     if (buddy == nullptr) {
         return;
     }
     const std::string property = updown_buddy_property(self, *buddy);
-    if (property.empty()) {
-        return;
-    }
     NativeFailure ignored;
     std::vector<CallArgument> none;
     Value held;
-    if (!buddy->get(in, property, none, held, ignored) || ignored.number != 0) {
+    if (property.empty() || !buddy->get(in, property, none, held, ignored) ||
+        ignored.number != 0) {
         return;
     }
-    double number = 0;
-    if (const auto* text = std::get_if<std::string>(&held)) {
-        char* end = nullptr;
-        number = std::strtod(text->c_str(), &end);
-        if (end == text->c_str() || *end != '\0') {
-            return;  // not a number: Value stays
-        }
-    } else {
-        number = as_double(held);
+    if (!coerce_property(in, held, "Long", ignored)) {
+        held = Value{Integer{0}};
     }
-    const double low = number_property(self, "min");
-    const double high = number_property(self, "max");
-    self.values["value"] =
-        Value{static_cast<Integer>(std::min(std::max(number, low), high))};
+    auto model = updown_model(self);
+    model.take(static_cast<long>(as_double(held)));
+    self.values["value"] = Value{static_cast<Integer>(model.value())};
 }
 
-[[nodiscard]] bool updown_get(Interpreter& in, ControlObject& self,
-                              const std::string& member) {
-    if (member == "value") {
-        updown_sync_in(in, self);
+// Reading gives the name of the buddy, and nothing for BuddyProperty.
+[[nodiscard]] bool updown_get(ControlObject& self, const std::string& member,
+                              Value& result) {
+    if (member == "buddyproperty") {
+        result = Value{std::string{}};
+        return true;
     }
-    return false;  // the stored value is read by the common code
+    if (member == "buddycontrol") {
+        const ControlObject* buddy = updown_buddy(self);
+        result = Value{buddy != nullptr ? buddy->display_name : std::string{}};
+        return true;
+    }
+    return false;
 }
 
 [[nodiscard]] bool updown_put(Interpreter& in, ControlObject& self,
-                              const std::string& member, const Value& value) {
-    if (member != "buddycontrol" && member != "syncbuddy" &&
-        member != "buddyproperty" && member != "autobuddy") {
-        return false;
+                              const std::string& member, const Value& value,
+                              NativeFailure& failure) {
+    const NativeFailure invalid{380, "Invalid property value"};
+    const NativeFailure no_buddy{35754, "No buddy control"};
+    if (member == "value" || member == "min" || member == "max") {
+        Value converted = value;
+        if (!coerce_row(in, self, member, converted, failure)) {
+            return true;
+        }
+        auto model = updown_model(self);
+        const long number = static_cast<long>(as_double(converted));
+        const auto outcome = member == "min"   ? model.set_min(number)
+                             : member == "max" ? model.set_max(number)
+                                               : model.set_value(number);
+        if (!outcome.valid) {
+            failure = invalid;
+            return true;
+        }
+        self.values[member] = converted;
+        self.values["value"] = Value{static_cast<Integer>(model.value())};
+        if (outcome.changed) {
+            updown_sync_out(in, self);
+            if (!raise_event(in, self, "Change", {})) {
+                failure = FormSupport::reported();
+            }
+        }
+        return true;
     }
-    self.values[member] = value;
-    updown_sync_out(in, self);
-    return true;
+    if (member == "buddycontrol") {
+        ControlObject* buddy = control_of(value);
+        const auto* name = std::get_if<std::string>(&value);
+        const bool none = std::holds_alternative<Nothing>(value) ||
+                          (name != nullptr && name->empty());
+        if (name != nullptr && !none) {
+            const auto form = self.form.lock();
+            buddy = form == nullptr ? nullptr
+                                    : FormSupport::control_named(
+                                          *form, lower_text(*name), -1);
+        }
+        if (!none && (buddy == nullptr || buddy->is_form ||
+                      buddy->class_key == "updown")) {
+            failure = invalid;
+            return true;
+        }
+        self.values["autobuddy"] = Value{false};
+        updown_take_buddy(in, self, none ? nullptr : buddy);
+        return true;
+    }
+    if (member == "buddyproperty") {
+        const ControlObject* buddy = updown_buddy(self);
+        if (buddy == nullptr) {
+            failure = no_buddy;
+            return true;
+        }
+        const auto* name = std::get_if<std::string>(&value);
+        const std::string wanted =
+            name != nullptr ? lower_text(*name) : std::string{};
+        if (wanted.empty() ||
+            (wanted != "tag" &&
+             ui::find_member(*buddy->cls, wanted, 'l') == nullptr)) {
+            failure = invalid;
+            return true;
+        }
+        self.values["buddyproperty"] = Value{wanted};
+        return true;
+    }
+    if (member == "autobuddy" || member == "syncbuddy") {
+        Value converted = value;
+        if (!coerce_row(in, self, member, converted, failure)) {
+            return true;
+        }
+        const bool on = converted == Value{true};
+        if (member == "syncbuddy") {
+            if (on && updown_buddy(self) == nullptr) {
+                failure = no_buddy;
+                return true;
+            }
+        } else if (on != control_flag(self, "autobuddy")) {
+            ControlObject* buddy = on ? updown_neighbour(self) : nullptr;
+            if (on && buddy == nullptr) {
+                failure = NativeFailure{35756, "No buddy control"};
+                return true;
+            }
+            updown_take_buddy(in, self, buddy);
+        }
+        self.values[member] = Value{on};
+        return true;
+    }
+    if (member == "alignment") {
+        Value converted = value;
+        if (!coerce_row(in, self, member, converted, failure)) {
+            return true;
+        }
+        const double wanted = as_double(converted);
+        if (wanted != 0.0 && wanted != 1.0) {
+            failure = invalid;
+            return true;
+        }
+        const bool beside = updown_state(self).placed;
+        if (beside) {
+            updown_leave(in, self);
+        }
+        self.values["alignment"] = converted;
+        if (beside) {
+            updown_join(in, self);
+        }
+        return true;
+    }
+    return false;
 }
 
 // The form has loaded: a synchronized buddy shows its UpDown's value.
@@ -218,9 +457,29 @@ void comctl_form_loaded(Interpreter& in, InstanceData& form) {
         }
     });
     FormSupport::for_each_control(form, [&](ControlObject& control) {
-        if (control.class_key == "updown") {
-            updown_sync_out(in, control);
+        if (control.class_key != "updown") {
+            return;
         }
+        if (updown_buddy(control) == nullptr &&
+            control_flag(control, "autobuddy")) {
+            if (const ControlObject* buddy = updown_neighbour(control)) {
+                if (const auto instance = buddy->self.lock()) {
+                    control.values["buddycontrol"] =
+                        Value{ObjectInstance{instance}};
+                }
+            }
+        }
+        if (updown_buddy(control) != nullptr) {
+            // The file has both where the designer left them.
+            UpDownState& state = updown_state(control);
+            state.placed = true;
+            state.left = number_property(control, "alignment") == 0.0;
+            int at = 0;
+            for (const char* member : {"left", "top", "width", "height"}) {
+                state.own[at++] = number_property(control, member);
+            }
+        }
+        updown_sync_out(in, control);
     });
 }
 
@@ -715,10 +974,7 @@ namespace {
     }
     if (bold != before) {
         // The request came from the host, which still has the old days.
-        const bool echoed = self.comctl != nullptr && self.comctl->from_host;
-        ComctlSupport::from_host(self, false);
-        comctl_push(in, self);
-        ComctlSupport::from_host(self, echoed);
+        answer_host(in, self);
     }
     return true;
 }
@@ -952,7 +1208,7 @@ void picker_store(ControlObject& self,
                 return invalid();
             }
             picker_store(self, before, model, member);
-            return !outcome.changed || raise_event(in, self, "Change", {});
+            return true;  // only the user's changes raise Change
         }
         Value converted = value;
         if (!coerce_property(in, converted, "Date", failure)) {
@@ -967,7 +1223,7 @@ void picker_store(ControlObject& self,
             return invalid();
         }
         picker_store(self, before, model, member);
-        return !outcome.changed || raise_event(in, self, "Change", {});
+        return true;
     }
     if (member == "mindate" || member == "maxdate") {
         Value converted = value;
@@ -1013,7 +1269,7 @@ void picker_store(ControlObject& self,
             return invalid();
         }
         picker_store(self, before, model, member);
-        return !outcome.changed || raise_event(in, self, "Change", {});
+        return true;
     }
     return false;
 }
@@ -1046,14 +1302,6 @@ struct PickerState final : OcxState {
                               arguments, FormSupport::offset_of(in));
 }
 
-// Pushes the new answers to the host, which asked from its notification.
-void picker_push(Interpreter& in, ControlObject& self) {
-    const bool echoed = self.comctl != nullptr && self.comctl->from_host;
-    ComctlSupport::from_host(self, false);
-    comctl_push(in, self);
-    ComctlSupport::from_host(self, echoed);
-}
-
 }  // namespace
 
 // Scripted input: the user picks a value, ticks the box, opens the calendar.
@@ -1078,7 +1326,7 @@ void picker_push(Interpreter& in, ControlObject& self) {
         const std::string text = FormSupport::text_of(arguments[1]);
         if (text != slot.first) {
             slot.first = text;
-            picker_push(in, self);
+            answer_host(in, self);
         }
         return true;
     }
@@ -1092,7 +1340,7 @@ void picker_push(Interpreter& in, ControlObject& self) {
         const long size = static_cast<long>(as_double(arguments[1]));
         if (size != slot.second) {
             slot.second = size;
-            picker_push(in, self);
+            answer_host(in, self);
         }
         return true;
     }
@@ -1120,6 +1368,7 @@ void picker_push(Interpreter& in, ControlObject& self) {
         if (date != nullptr && date->serial != serial &&
             model.set_value(date->serial).valid) {
             picker_store(self, before, model, "value");
+            answer_host(in, self);
             return raise_event(in, self, "Change", {});
         }
         return true;

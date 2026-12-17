@@ -40,7 +40,8 @@ variance; the milestone status and remaining work are recorded.
 - [ ] **M2.1** Compare defaults, error paths, event ordering and appearance
   for all five controls.
 - [ ] **M2.2** Probe UpDown buddies, DTPicker callbacks and Animation playback
-  with repeatable fixtures.
+  with repeatable fixtures. Buddies and callbacks are done (WFC's
+  `control-probe-8`); Animation playback is open.
 - [ ] **M2.3** Publish differences and add a regression test for every
   confirmed defect.
 
@@ -61,7 +62,8 @@ variance; the milestone status and remaining work are recorded.
 - [x] **M3.1** Implement flat FlatScrollBar drawing and several MonthView
   months.
 - [ ] **M3.2** Close remaining buddy, callback, animation and input gaps
-  established by probes.
+  established by probes. The buddy and callback gaps are closed; MonthView's
+  selection errors and the range of `GetDayBold` are known to differ.
 - [ ] **M3.3** Validate each increment through its requirement, WFC corpus and
   GUI fixtures.
 

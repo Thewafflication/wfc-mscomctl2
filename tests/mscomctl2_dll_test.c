@@ -137,8 +137,8 @@ static IDispatchVtbl wfc_sink_vtbl = {
     wfc_sink_query, wfc_sink_ref,   wfc_sink_ref,   wfc_sink_count,
     wfc_sink_type,  wfc_sink_names, wfc_sink_invoke};
 
-/* Change (dispatch id 1) reaches an advised sink when Value changes, and not
- * after Unadvise. */
+/* Change (dispatch id 1) reaches an advised sink when Value is set, also to the
+ * same number, and when Max moves it, and not after Unadvise. */
 static void wfc_check_updown_events(IDispatch* control, const wchar_t* dll) {
     struct wfc_sink sink = {&wfc_sink_vtbl, 0, 0};
     IConnectionPointContainer* container = NULL;
@@ -157,18 +157,18 @@ static void wfc_check_updown_events(IDispatch* control, const wchar_t* dll) {
         wfc_check_fail("Change was not raised for a new Value in", dll);
     }
     wfc_updown_put(control, L"Value", 3, NULL);
-    if (sink.count != 1) {
-        wfc_check_fail("Change was raised though Value did not change in", dll);
+    if (sink.count != 2) {
+        wfc_check_fail("Change was not raised for the same Value in", dll);
     }
     wfc_updown_put(control, L"Max", 2, NULL);
-    if (sink.count != 2 || wfc_long_property(control, L"Value", &hr) != 2) {
+    if (sink.count != 3 || wfc_long_property(control, L"Value", &hr) != 2) {
         wfc_check_fail("Change was not raised when Max moved Value in", dll);
     }
     if (point->lpVtbl->Unadvise(point, cookie) != S_OK) {
         wfc_check_fail("Unadvise failed in", dll);
     }
     wfc_updown_put(control, L"Value", 0, NULL);
-    if (sink.count != 2) {
+    if (sink.count != 3) {
         wfc_check_fail("Change reached a sink that had unadvised in", dll);
     }
     point->lpVtbl->Release(point);
@@ -596,7 +596,7 @@ static VARIANT wfc_null(void) {
 }
 
 /* The behaviour of a DTPicker made through COM: the value and its parts, the
- * range, Null with CheckBox, and Change for an advised sink. */
+ * range, Null with CheckBox, and no Change for what code sets. */
 static void wfc_expect_picker_format(IDispatch* control, LONG expected) {
     VARIANT result;
     VariantInit(&result);
@@ -663,12 +663,8 @@ static void wfc_check_dtpicker(const wchar_t* dll_path,
     args[0] = wfc_date(45000.5);
     if (wfc_call(control, L"_Value", DISPATCH_PROPERTYPUT, args, 1, NULL,
                  NULL) != S_OK ||
-        sink.count != 1 || sink.last != 2) {
-        wfc_check_fail("setting Value did not raise Change in", dll_path);
-    }
-    wfc_call(control, L"Value", DISPATCH_PROPERTYPUT, args, 1, NULL, NULL);
-    if (sink.count != 1) {
-        wfc_check_fail("the same Value raised Change in", dll_path);
+        sink.count != 0) {
+        wfc_check_fail("setting Value failed or raised Change in", dll_path);
     }
     const wchar_t custom[] = L"  'On' yyyy-MM-dd  ";
     VariantInit(&args[0]);
@@ -716,7 +712,7 @@ static void wfc_check_dtpicker(const wchar_t* dll_path,
     args[0] = wfc_long(13);
     if (wfc_call(control, L"Hour", DISPATCH_PROPERTYPUT, args, 1, NULL, NULL) !=
             S_OK ||
-        sink.count != 2 || wfc_short_of(control, L"Hour") != 13) {
+        sink.count != 0 || wfc_short_of(control, L"Hour") != 13) {
         wfc_check_fail("Hour did not change Value in", dll_path);
     }
     args[0] = wfc_long(25);
@@ -737,7 +733,7 @@ static void wfc_check_dtpicker(const wchar_t* dll_path,
     VariantInit(&result);
     if (wfc_call(control, L"Value", DISPATCH_PROPERTYPUT, args, 1, NULL,
                  NULL) != S_OK ||
-        sink.count != 3 ||
+        sink.count != 0 ||
         wfc_call(control, L"_Value", DISPATCH_PROPERTYGET, NULL, 0, &result,
                  NULL) != S_OK ||
         result.vt != VT_NULL) {

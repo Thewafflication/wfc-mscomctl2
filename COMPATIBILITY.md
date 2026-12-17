@@ -23,18 +23,20 @@ dispatch id.
 
 | Control | Status |
 | --- | --- |
-| UpDown | Implemented ([REQ-0001](requirements/req-0001-updown.md)): defaults, range and `Change`, `UpClick`/`DownClick`, `Increment`, `Wrap`, both orientations (`Orientation` is set at design time; a write raises 382), the Win32 up-down control. The buddy (`BuddyControl`, `BuddyProperty`, `SyncBuddy`, `AutoBuddy`) follows `Value`. |
+| UpDown | Implemented ([REQ-0001](requirements/req-0001-updown.md)): defaults, range and `Change`, `UpClick`/`DownClick`, `Increment`, `Wrap`, both orientations (`Orientation` is set at design time; a write raises 382), the Win32 up-down control. The buddy (`BuddyControl`, `BuddyProperty`, `SyncBuddy`, `AutoBuddy`) follows `Value`, gives up the room for the arrows and is read before a step. |
 | FlatScrollBar | Implemented ([REQ-0002](requirements/req-0002-flatscrollbar.md)): behaves as the intrinsic scroll bars (range, `Change`, `Scroll`, both orientations); `Appearance` (in relief, flat, flat with the part under the pointer raised) and `Arrows` are drawn by the window host of WFC as MSCOMCT2.OCX draws them. |
 | MonthView | Implemented ([REQ-0003](requirements/req-0003-monthview.md)): `Value` and its parts, `MinDate`/`MaxDate`, `MultiSelect` with `MaxSelCount` (below 1 is 380; without `MultiSelect` 35784), `MonthRows` and `MonthColumns`, `VisibleDays`, `DayBold`, `GetDayBold`, `HitTest`, `ComputeControlSize`, the calendar colours, `SelChange` (with `Cancel`), `DateClick`, `DateDblClick`, the system month calendar. `HitTest` and `ComputeControlSize` ask the system calendar (corpus 220). |
-| DTPicker | Implemented ([REQ-0004](requirements/req-0004-dtpicker.md)): `Value` (a Date or Null) and its parts, `MinDate`/`MaxDate`, `Format`, `CustomFormat`, `CheckBox`, `UpDown`, `Change`, `DropDown`, `CloseUp`, the system date-time picker. The callback events (`Format`, `FormatSize`, `CallbackKeyDown`) are raised; the calendar colours apply to the drop-down calendar. |
+| DTPicker | Implemented ([REQ-0004](requirements/req-0004-dtpicker.md)): `Value` (a Date or Null) and its parts, `MinDate`/`MaxDate`, `Format`, `CustomFormat`, `CheckBox`, `UpDown`, `Change`, `DropDown`, `CloseUp`, the system date-time picker. The callback events (`Format`, `FormatSize`, `CallbackKeyDown`) come in the order of Visual Basic 6, and only the user raises `Change`; the calendar colours apply to the drop-down calendar. |
 | Animation | Implemented ([REQ-0005](requirements/req-0005-animation.md)): `Open` (53 and 5 errors), `Play`, `Stop`, `Close`, `AutoPlay`, `Center` and `BackStyle` (set at design time; a write raises 382), `Click`, `DblClick`, the system animation control. |
 
 WFC's archived property probe in
 `evidence/reference/control-probe-2/vb6-reference.txt` records UpDown accepting
 zero and rejecting negative `Increment` with error 380. Standalone COM now
 follows these rules (TC-0006). TC-0002 also checks that the arrow model stops
-or wraps at the numeric limits. Reference checks of click order, buddies
-and appearance remain open. See [ROADMAP.md](ROADMAP.md).
+or wraps at the numeric limits. `control-probe-8` in the same folder compares
+194 answers about clicks, buddies and the callback fields of DTPicker; one
+differs (REQ-0004, known limits). The appearance is not compared. See
+[ROADMAP.md](ROADMAP.md).
 
 For MonthView, the same archive supplies the property types and invalid
 values for `DayOfWeek`, `StartOfWeek`, and `Week`. TC-0006 checks standalone
@@ -88,7 +90,7 @@ The [hosted UpDown reference capture](evidence/updown-no-buddy.txt)
 records the defaults and HRESULTs from Microsoft MSCOMCT2.OCX
 6.00.8177 in a Windows Forms host with no potential buddy.
 The standalone control reproduces the numeric Automation errors.
-An actual buddy requires a container and remains open.
+A buddy needs a form, so a COM object outside one has none.
 
 ## DTPicker initial date and format
 

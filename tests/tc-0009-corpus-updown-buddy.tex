@@ -12,7 +12,7 @@
 \def\TCID{TC-0009}
 \def\TCTitle{Corpus 213: UpDown buddy control}
 \def\TCPurpose{%
-  Verify that the buddy of an UpDown (a text box) follows Value, that Value reads the number the buddy holds kept inside Min and Max, that a buddy without a number leaves Value as it is, that AutoBuddy finds the preceding control, and that SyncBuddy False stops the following.}
+  Verify that the buddy of an UpDown (a text box) follows Value, that reading Value does not read the buddy, that AutoBuddy finds the preceding control, and that SyncBuddy False stops the following.}
 \def\TCPriority{\TCPriorityHigh}
 
 \def\TCRequirementRef{REQ-0001}
@@ -40,7 +40,7 @@
     \item Compare the Immediate-window output with \texttt{213-mscomctl2-updown-buddy.debug} and standard output with the empty \texttt{213-mscomctl2-updown-buddy.expected}.
   \end{enumerate}}
 \def\TCExpectedResult{%
-  Typing 8 gives Value 8, 99 is kept at 9 (Max), abc leaves 9; the text shows 2 after Value 2; the AutoBuddy text shows 20; after SyncBuddy is False the text stays 20 when Value is 30. Both outputs equal the stored files.}
+  Typing 8, 99 and abc leaves Value at 5; the text shows 2 after Value 2; the AutoBuddy text shows 20; after SyncBuddy is False the text stays 20 when Value is 30. Both outputs equal the stored files.}
 \def\TCPostConditions{%
   No files are written; the interpreter's windows are closed by the script.}
 

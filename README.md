@@ -9,6 +9,8 @@ range and step properties as VB `Integer` values.
 UpDown COM accepts a zero `Increment`, rejects negative values and
 reports the reference errors for runtime `Orientation` writes and
 buddy properties without a control container.
+On a form the arrows, the buddy and the callback fields of DTPicker follow
+Visual Basic 6 in 193 of 194 measured answers (`control-probe-8` of WFC).
 MonthView COM validates `StartOfWeek` and moves the selection when
 `DayOfWeek` or `Week` is assigned.
 The year-boundary fixture matched all 220 recorded Microsoft observations.

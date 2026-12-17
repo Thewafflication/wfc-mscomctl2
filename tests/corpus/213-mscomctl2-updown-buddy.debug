@@ -1,7 +1,7 @@
 load5 5 /0 0 
-typed 8 
-clamped 9 
-text 9 
+typed 5 
+clamped 5 
+text 5 
 change1 2 2
 set2
 change2 20 20

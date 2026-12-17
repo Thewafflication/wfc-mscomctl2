@@ -3,7 +3,9 @@
 **Content type:** Project requirement
 
 **Status:** Proposed. Standalone initialization and format settings have
-[reference evidence](../evidence/dtpicker-format.txt).
+[reference evidence](../evidence/dtpicker-format.txt); the callback fields and
+the events are compared with Visual Basic 6 (`control-probe-8` in WFC's
+`evidence/reference`).
 
 ## Statement
 
@@ -23,7 +25,7 @@
   raises 380 ("Invalid property value"), as does setting a part while `Value` is
   Null.
 - **Null.** Setting `Value` to Null with `CheckBox` False raises 380; with
-  `CheckBox` True it clears the box (Change is raised once).
+  `CheckBox` True it clears the box.
 - **Range.** `MinDate` (default 1 January 1601) and `MaxDate` (default 31
   December 9999): a `Value` outside them, and a `MinDate` above `MaxDate`, raise
   380; moving a limit past `Value` moves `Value` to the limit, keeping the time.
@@ -34,17 +36,20 @@
   window is made. Standalone COM defaults to short date, rejects values
   outside 0 through 3 with error 380, and preserves the value and custom
   format string when the format changes.
-- **Events.** `Change` is raised when `Value` changes, by code or by the user
-  (and when the box is ticked or cleared); `DropDown` and `CloseUp` bracket the
+- **Events.** `Change` is raised when the user changes `Value` (and ticks or
+  clears the box), not when code does; `DropDown` and `CloseUp` bracket the
   calendar.
-- **Callback fields.** A run of `X` in a custom format is a callback field.
+- **Callback fields.** A run of `X` outside quotes in a custom format is a
+  callback field.
   `Format(CallbackField, FormattedString)` gives its text,
   `FormatSize(CallbackField, Size)` its width in pixels and
   `CallbackKeyDown(KeyCode, Shift, CallbackField, CallbackDate)` runs when a key
   is pressed in it (setting `CallbackDate` changes `Value`, with `Change`).
-  `CallbackField` is the whole run (`XX`). The Win32 host answers from the last
-  answers of the program and asks again (events run after the notification), so
-  the first drawing can lack the text.
+  `CallbackField` is the whole run (`XX`). A new custom format asks
+  `FormatSize` of every field and then `Format` of every field; a new date and
+  `Refresh` ask `Format` again. The events run after the notification of the
+  system control, which is drawn again with the answers; the field the user is
+  in stays selected.
 - **Colours.** `CalendarBackColor` (the month), `CalendarForeColor`,
   `CalendarTitleBackColor`, `CalendarTitleForeColor` and
   `CalendarTrailingForeColor` colour the drop-down calendar when they are set
@@ -61,9 +66,8 @@
 
 ## Known limits
 
-In the Win32 host the text of a callback field does not show in the screenshots
-made here (the model, the answers and the widths reach the control; whether the
-system control paints them is not verified).
+The original also asks for `Format` when the selection moves to another field.
+A new width of a field moves the selection to the first field.
 
 ## Verification
 

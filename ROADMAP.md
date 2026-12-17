@@ -33,7 +33,8 @@ requirement:
 
 - [x] UpDown (Value, Min, Max, Increment, Wrap, Orientation, `Change`,
       `UpClick`, `DownClick`; REQ-0001, corpus 211, `examples/updown`).
-- [x] UpDown buddy: `BuddyControl`, `BuddyProperty`, `SyncBuddy`, `AutoBuddy` (corpus 213).
+- [x] UpDown buddy: `BuddyControl`, `BuddyProperty`, `SyncBuddy`, `AutoBuddy`,
+      `Alignment` (corpus 213; WFC's `control-probe-8`).
 - [x] FlatScrollBar (Min, Max, Value, LargeChange, SmallChange, Orientation,
       `Change`, `Scroll`; REQ-0002, corpus 212, `examples/flatscrollbar`).
 - [x] FlatScrollBar drawn in the flat style (`Appearance`, `Arrows`).
@@ -48,7 +49,7 @@ requirement:
 - [x] DTPicker (Value, Format, CustomFormat, CheckBox, UpDown, `Change`,
       `CloseUp`, `DropDown`; REQ-0004, corpus 215, `examples/dtpicker`).
 - [x] DTPicker callback fields (`Format`, `FormatSize`, `CallbackKeyDown`; corpus
-      219; the host's drawing of the text is not verified).
+      219; WFC's `control-probe-8`).
 - [x] Calendar colours of MonthView and DTPicker (corpus 221).
 - [x] Animation (Open, Play, Stop, Close, AutoPlay, Center; AVI files; REQ-0005,
       corpus 217, `examples/animation`).
@@ -63,7 +64,7 @@ requirement:
       `updown_test` and, through COM, by `mscomctl2_dll_test`.
 - [x] Events through COM: a control offers a connection point
       (`IConnectionPointContainer`); an UpDown raises `Change` to an advised
-      sink when Value changes (tested with a C sink).
+      sink when Value is set (tested with a C sink).
 - [ ] UpDown `UpClick`/`DownClick` (they come from the window, which a COM
       object does not have yet) and the buddy through COM.
 - [x] MonthView behaviour in the library (`monthview.hpp`: calendar
@@ -76,8 +77,8 @@ requirement:
 - [x] DTPicker behaviour in the library (`dtpicker.hpp`: the date and time,
       the range, Null with CheckBox, the parts of Value; the calendar
       arithmetic moved to `calendar.hpp`, shared with MonthView). The
-      evaluator and the COM object use it; a COM DTPicker raises `Change`
-      to an advised sink. Tested by `dtpicker_test` and through COM.
+      evaluator and the COM object use it; as in Visual Basic 6 setting the
+      date raises no `Change`. Tested by `dtpicker_test` and through COM.
 - [ ] DTPicker callback fields, the drop-down calendar and the check box
       click through COM (they come from the window).
 - [x] FlatScrollBar behaviour in the library (`scrollbar.hpp`: Min may be
