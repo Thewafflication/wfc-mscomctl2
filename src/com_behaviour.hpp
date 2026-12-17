@@ -138,9 +138,9 @@ private:
 
 // A MonthView keeps its dates, range, selection and bold days in its model:
 // Value, SelStart, SelEnd, MinDate and MaxDate are dates kept in order and in
-// range, Day, Month and Year are the parts of Value, and a date outside the
-// range is error 380. DayBold(date) and VisibleDays(index) take an index. The
-// other properties are stored by the control as for any member.
+// range, and Day, Month and Year are the parts of Value. The errors are those
+// of the original (monthview.hpp). DayBold(date) and VisibleDays(index) take an
+// index. The other properties are stored by the control as for any member.
 class MonthViewBehaviour final : public wfc::com::Behaviour {
 public:
     HRESULT put(const std::string& member, const Index& index,
@@ -156,6 +156,9 @@ public:
                 *error = 13;
                 return E_FAIL;
             }
+            if (!model_.is_visible(date)) {
+                return refuse(error, 35773);
+            }
             bold_.set(date, flag.boolVal != VARIANT_FALSE);
             return S_OK;
         }
@@ -167,8 +170,31 @@ public:
                 *error = 13;
                 return E_FAIL;
             }
+            const MonthViewModel before = model_;
             model_.set_multi_select(flag.boolVal != VARIANT_FALSE);
-            return S_OK;
+            return finish({}, before, error);
+        }
+        if (member == "monthrows" || member == "monthcolumns") {
+            VARIANT number;
+            VariantInit(&number);
+            const HRESULT converted = VariantChangeType(
+                &number, const_cast<VARIANT*>(&value), 0, VT_I2);
+            if (converted != S_OK) {
+                *error = converted == DISP_E_OVERFLOW ? 6 : 13;
+                return E_FAIL;
+            }
+            long& wanted = member == "monthrows" ? rows_ : columns_;
+            const long other = member == "monthrows" ? columns_ : rows_;
+            if (number.iVal < 1 || number.iVal > 12) {
+                return refuse(error, 35776);
+            }
+            if (number.iVal * other > 12) {
+                return refuse(error, 35777);
+            }
+            const MonthViewModel before = model_;
+            wanted = number.iVal;
+            model_.set_months(rows_ * columns_);
+            return finish({}, before, error);
         }
         if (member == "maxselcount" || member == "startofweek" ||
             member == "day" || member == "month" || member == "year" ||
@@ -185,19 +211,18 @@ public:
                 return E_FAIL;
             }
             if (member == "week") {
-                return model_.set_week(number.iVal).valid ? S_OK
-                                                          : refuse(error);
+                const MonthViewModel before = model_;
+                return finish(model_.set_week(number.iVal), before, error);
             }
             if (member == "dayofweek") {
-                return model_.set_weekday(number.lVal).valid ? S_OK
-                                                             : refuse(error);
+                const MonthViewModel before = model_;
+                return finish(model_.set_weekday(number.lVal), before, error);
             }
             if (member == "maxselcount") {
-                if (const long refused = MonthViewModel::max_sel_count_error(
-                        number.lVal, model_.multi_select());
+                if (const long refused =
+                        model_.max_sel_count_error(number.lVal);
                     refused != 0) {
-                    *error = refused;
-                    return E_FAIL;
+                    return refuse(error, refused);
                 }
                 model_.set_max_sel_count(number.lVal);
                 return S_OK;
@@ -209,27 +234,32 @@ public:
                 model_.set_first_day(number.lVal);
                 return S_OK;
             }
+            const MonthViewModel before = model_;
             const auto outcome = model_.set_part(
                 member == "year"    ? MonthViewModel::Part::Year
                 : member == "month" ? MonthViewModel::Part::Month
                                     : MonthViewModel::Part::Day,
                 number.lVal);
-            return outcome.valid ? S_OK : refuse(error);
+            return finish(outcome, before, error);
         }
         if (is_value_member(member) || member == "selstart" ||
             member == "selend" || member == "mindate" || member == "maxdate") {
-            long date = 0;
-            if (!to_date(value, date)) {
+            VARIANT given;
+            VariantInit(&given);
+            if (VariantChangeType(&given, const_cast<VARIANT*>(&value), 0,
+                                  VT_DATE) != S_OK) {
                 *error = 13;
                 return E_FAIL;
             }
+            const double date = given.date;
+            const MonthViewModel before = model_;
             const auto outcome =
                 member == "mindate"       ? model_.set_min(date)
                 : member == "maxdate"     ? model_.set_max(date)
                 : is_value_member(member) ? model_.set_value(date)
                 : member == "selstart"    ? model_.set_sel_start(date)
                                           : model_.set_sel_end(date);
-            return outcome.valid ? S_OK : refuse(error);
+            return finish(outcome, before, error);
         }
         return S_FALSE;
     }
@@ -259,13 +289,16 @@ public:
                 *error = 13;
                 return E_FAIL;
             }
+            if (!model_.is_visible(date)) {
+                return refuse(error, 35773);
+            }
             result->vt = VT_BOOL;
             result->boolVal =
                 bold_.is_bold(date) ? VARIANT_TRUE : VARIANT_FALSE;
             return S_OK;
         }
         if (is_value_member(member)) {
-            return give_date(result, model_.value());
+            return give_date(result, model_.value_serial());
         }
         if (member == "selstart") {
             return give_date(result, model_.sel_start());
@@ -274,10 +307,10 @@ public:
             return give_date(result, model_.sel_end());
         }
         if (member == "mindate") {
-            return give_date(result, model_.min());
+            return give_date(result, model_.min_serial());
         }
         if (member == "maxdate") {
-            return give_date(result, model_.max());
+            return give_date(result, model_.max_serial());
         }
         if (member == "multiselect") {
             result->vt = VT_BOOL;
@@ -300,6 +333,10 @@ public:
             number = model_.max_sel_count();
         } else if (member == "startofweek") {
             number = model_.first_day();
+        } else if (member == "monthrows") {
+            number = rows_;
+        } else if (member == "monthcolumns") {
+            number = columns_;
         } else {
             return S_FALSE;
         }
@@ -326,19 +363,35 @@ private:
         return true;
     }
 
-    static HRESULT give_date(VARIANT* result, const long date) {
+    static HRESULT give_date(VARIANT* result, const double date) {
         result->vt = VT_DATE;
-        result->date = static_cast<DATE>(date);
+        result->date = date;
         return S_OK;
     }
 
-    static HRESULT refuse(long* error) {
-        *error = 380;  // invalid property value
+    static HRESULT refuse(long* error, const long number = 380) {
+        *error = number;
         return E_FAIL;
     }
 
-    MonthViewModel model_{calendar::today()};
+    // The days lose their bold when other months are shown.
+    HRESULT finish(const MonthViewModel::Outcome& outcome,
+                   const MonthViewModel& before, long* error) {
+        if (!outcome.valid()) {
+            return refuse(error, outcome.error);
+        }
+        if (model_.shown() != before.shown() ||
+            model_.months() != before.months() ||
+            model_.multi_select() != before.multi_select()) {
+            bold_.clear();
+        }
+        return S_OK;
+    }
+
+    MonthViewModel model_{static_cast<double>(calendar::today())};
     DayBold bold_;
+    long rows_ = 1;
+    long columns_ = 1;
 };
 
 // A DTPicker keeps its date and time in its model: Value is a Date, or Null

@@ -40,7 +40,7 @@
     \item Compare the file version with \texttt{VERSION} and the \texttt{Comments} string with \texttt{Targets } and the target.
     \item Register with \texttt{WFC\_REGISTER\_MICROSOFT\_IDS=0}: check the library key (version, target, server) and for every class the ProgID, class id and \texttt{InprocServer32}; unregister and check that nothing is left. Repeat with \texttt{WFC\_REGISTER\_MICROSOFT\_IDS=1} and the Microsoft ids.
     \item Make an UpDown through the class factory: keep a property, accept a method, refuse an unknown name and aggregation, and unload after the release.
-    \item Check through COM: the UpDown defaults, error 380 for Value above Max, Value following a narrower range, Min above Max, and Change through a connection point, also for the same Value (and none after Unadvise); the FlatScrollBar defaults, Max and error 380; the MonthView parts of Value, Month 2 and 13, MinDate, DayBold, VisibleDays (1 and 43) and a selection of three and four days; no Change for a DTPicker value set by code, the parts, Hour 25, Null with and without CheckBox and Value above MaxDate.
+    \item Check through COM: the UpDown defaults, error 380 for Value above Max, Value following a narrower range, Min above Max, and Change through a connection point, also for the same Value (and none after Unadvise); the FlatScrollBar defaults, Max and error 380; the MonthView parts of Value, Month 2 from the 31st and Month 13 (error 380), MinDate, Value below it (35773), DayBold (35773 for a day that is not shown), VisibleDays (1 and 43), three months from January and the errors 35776 and 35777, and a selection of three and four days (35770); no Change for a DTPicker value set by code, the parts, Hour 25, Null with and without CheckBox and Value above MaxDate.
     \item Check that \texttt{Value} and the default property share the
       same state for FlatScrollBar, MonthView and DTPicker. Verify the
       FlatScrollBar range and step members return 16-bit Integer values
@@ -49,8 +49,8 @@
       that a negative write raises error 380 and preserves the value.
     \item For MonthView, verify the Long weekday enumerations and Integer
       week number. Change the selected date through DayOfWeek and Week.
-      Check that invalid values and a move below MinDate raise error 380
-      and retain the old selection. Check that a rejected StartOfWeek
+      Check that invalid values raise error 380 and a move below MinDate
+      error 35773, and that both retain the old selection. Check that a rejected StartOfWeek
       assignment preserves the existing first day.
   \end{enumerate}}
 \def\TCExpectedResult{%

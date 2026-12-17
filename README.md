@@ -11,8 +11,10 @@ reports the reference errors for runtime `Orientation` writes and
 buddy properties without a control container.
 On a form the arrows, the buddy and the callback fields of DTPicker follow
 Visual Basic 6 in 193 of 194 measured answers (`control-probe-8` of WFC).
-MonthView COM validates `StartOfWeek` and moves the selection when
-`DayOfWeek` or `Week` is assigned.
+MonthView does so in 284 of 286 (`control-probe-9`): the error numbers of its
+dates and ranges, the months it shows, `GetDayBold`, `HitTest` in the units of
+the form, and the order of `SelChange`, `DateClick` and `DateDblClick` for
+clicks, drags, keys and the title buttons. Through COM it has the same errors.
 The year-boundary fixture matched all 220 recorded Microsoft observations.
 See the [reference comparison](evidence/monthview-year-boundary/README.md).
 

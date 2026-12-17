@@ -4,8 +4,8 @@
 // of the library and the tests all use it. Internal to the WFC libraries.
 //
 // Dates are whole date serials (days since 1899-12-30, as Visual Basic counts
-// them). The behaviour follows the documented control (there is no reference
-// probe of the Microsoft control yet, see COMPATIBILITY.md).
+// them). The behaviour was measured from the Microsoft control (WFC's
+// control-probe-6 and control-probe-9).
 
 #ifndef WFC_MSCOMCTL2_MONTHVIEW_HPP
 #define WFC_MSCOMCTL2_MONTHVIEW_HPP
@@ -13,7 +13,9 @@
 #include <wfc/mscomctl2/calendar.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <set>
+#include <utility>
 
 namespace wfc::mscomctl2 {
 
@@ -32,6 +34,8 @@ public:
             days_.erase(date);
         }
     }
+
+    void clear() { days_.clear(); }
 
     [[nodiscard]] const std::set<long>& days() const { return days_; }
 
@@ -64,6 +68,14 @@ struct MonthSize {
     return {across * month - 30.0, down * 2145.0 + 225.0};
 }
 
+// Twips as ComputeControlSize gives them, by way of hundredths of a millimetre
+// (with its rounding, measured: 9285 is 9285.166).
+[[nodiscard]] inline float through_himetric(const double twips) {
+    const auto himetric =
+        static_cast<float>(std::floor(twips * 2540.0 / 1440.0 + 0.5));
+    return himetric * static_cast<float>(1440.0 / 2540.0);
+}
+
 // ----- The model
 // ---------------------------------------------------------------
 
@@ -71,12 +83,14 @@ class MonthViewModel final {
 public:
     enum class Part { Day, Month, Year };
 
+    // The error Visual Basic 6 raises (measured, WFC's control-probe-9), and
+    // nothing changed; 0 when the value was taken.
     struct Outcome {
-        // False when the value is invalid (error 380); nothing changed.
-        bool valid = true;
+        long error = 0;
+        [[nodiscard]] bool valid() const { return error == 0; }
     };
 
-    // What the user's selection does (see select()).
+    // What the user's selection does (see select() and scroll()).
     struct Selection {
         bool accepted = false;  // inside the range and not too long
         bool changed = false;   // differs from the selection now
@@ -85,36 +99,51 @@ public:
     };
 
     // A new control selects `value` (today unless the form says otherwise).
-    explicit MonthViewModel(const long value)
-        : value_(value), start_(value), end_(value) {}
+    // Value keeps its time of day; the selection is in whole days.
+    explicit MonthViewModel(const double value)
+        : MonthViewModel(value, day_of(value), day_of(value), kMonthViewFirst,
+                         static_cast<double>(calendar::last_date())) {}
 
     // A control that holds these already (the caller keeps them in order).
-    MonthViewModel(const long value, const long start, const long end,
-                   const long minimum, const long maximum)
+    MonthViewModel(const double value, const long start, const long end,
+                   const double minimum, const double maximum)
         : value_(value),
           start_(start),
           end_(end),
           min_(minimum),
-          max_(maximum) {}
+          max_(maximum),
+          shown_(month_of(day_of(value))) {}
 
-    [[nodiscard]] long value() const { return value_; }
+    [[nodiscard]] long value() const { return day_of(value_); }
+    [[nodiscard]] double value_serial() const { return value_; }
     [[nodiscard]] long sel_start() const { return start_; }
     [[nodiscard]] long sel_end() const { return end_; }
-    [[nodiscard]] long min() const { return min_; }
-    [[nodiscard]] long max() const { return max_; }
+    [[nodiscard]] long min() const { return day_of(min_); }
+    [[nodiscard]] long max() const { return day_of(max_); }
+    [[nodiscard]] double min_serial() const { return min_; }
+    [[nodiscard]] double max_serial() const { return max_; }
     [[nodiscard]] bool multi_select() const { return multi_; }
     [[nodiscard]] long max_sel_count() const { return most_; }
     [[nodiscard]] long first_day() const { return first_day_; }
 
-    void set_multi_select(const bool multi) { multi_ = multi; }
-    // MaxSelCount = wanted by a program: 0, or the error Visual Basic 6 raises
-    // (measured, WFC's control-probe-6).
-    [[nodiscard]] static constexpr long max_sel_count_error(const long wanted,
-                                                            const bool multi) {
+    // Without MultiSelect the first day of the selection stays selected.
+    void set_multi_select(const bool multi) {
+        multi_ = multi;
+        if (!multi && end_ != start_) {
+            end_ = start_;
+            show(start_, start_);
+        }
+    }
+
+    // MaxSelCount = wanted by a program: 0, or the error Visual Basic 6 raises.
+    [[nodiscard]] long max_sel_count_error(const long wanted) const {
         if (wanted < 1) {
             return 380;
         }
-        return multi ? 0 : 35784;  // only with MultiSelect
+        if (!multi_) {
+            return 35784;  // only with MultiSelect
+        }
+        return end_ - start_ + 1 > wanted ? 35770 : 0;
     }
     void set_max_sel_count(const long most) { most_ = std::max(1L, most); }
 
@@ -126,84 +155,157 @@ public:
     }
 
     [[nodiscard]] calendar::Parts parts() const {
-        return calendar::parts(value_);
+        return calendar::parts(value());
     }
 
     [[nodiscard]] long week() const {
-        return calendar::week_of_year(value_, first_day_);
+        return calendar::week_of_year(value(), first_day_);
     }
 
-    // The first of the 42 days the calendar shows for the month of Value.
-    [[nodiscard]] long first_visible() const {
-        const calendar::Parts of = parts();
-        const long first_of_month = calendar::serial(of.year, of.month, 1);
-        const long weekday = calendar::parts(first_of_month).weekday;
-        return first_of_month - (weekday - first_day_ + 7) % 7;
+    // ----- The months shown
+
+    // A month as a number: the months since January of year 0.
+    [[nodiscard]] static long month_of(const long date) {
+        const calendar::Parts of = calendar::parts(date);
+        return of.year * 12 + of.month - 1;
+    }
+    [[nodiscard]] static long first_of(const long month) {
+        return calendar::serial(month / 12, month % 12 + 1, 1);
     }
 
-    // VisibleDays(index), index 1 to 42 for one month; with more of them, to
-    // the last of the 42 days of the last month. False outside.
-    [[nodiscard]] bool visible_day(const long index, long& date,
-                                   const long months = 1) const {
-        const calendar::Parts of = parts();
-        const long month = of.month - 1 + std::max(months, 1L) - 1;
-        const MonthViewModel last = [&] {
-            MonthViewModel model(
-                calendar::serial(of.year + month / 12, month % 12 + 1, 1));
-            model.set_first_day(first_day_);
-            return model;
-        }();
+    [[nodiscard]] long shown() const { return shown_; }
+    [[nodiscard]] long months() const { return months_; }
+
+    // The view of a control that shows `months` months from `shown`.
+    void restore_view(const long shown, const long months) {
+        shown_ = shown;
+        months_ = std::max(1L, months);
+        if (month_of(end_) < shown_ ||
+            month_of(start_) > shown_ + months_ - 1) {
+            show(value(), value());
+        }
+    }
+
+    // MonthRows times MonthColumns. The calendar starts with January when that
+    // brings Value into view, and else keeps its place as far as Value allows.
+    void set_months(const long months) {
+        if (months == months_) {
+            return;
+        }
+        months_ = std::max(1L, months);
+        if (months_ >= parts().month) {
+            shown_ = parts().year * 12;
+        }
+        show(value(), value());
+    }
+
+    // The first day shown. There is always one of the month before: a month
+    // that starts with the first day of the week has a whole week above it.
+    [[nodiscard]] long first_visible() const { return first_visible(shown_); }
+
+    // Six weeks of the last month. After another month it starts with its
+    // first week, also when that is a whole one.
+    [[nodiscard]] long last_visible() const {
+        if (months_ == 1) {
+            return first_visible() + 41;
+        }
+        const long first = first_of(shown_ + months_ - 1);
+        return first - days_before(first) + 41;
+    }
+
+    [[nodiscard]] long visible_count() const {
+        return last_visible() - first_visible() + 1;
+    }
+
+    [[nodiscard]] bool is_visible(const long date) const {
+        return date >= first_visible() && date <= last_visible();
+    }
+
+    // VisibleDays(index), from 1; false outside.
+    [[nodiscard]] bool visible_day(const long index, long& date) const {
         const long day = first_visible() + index - 1;
-        if (index < 1 || day > last.first_visible() + 41) {
+        if (index < 1 || day > last_visible()) {
             return false;
         }
         date = day;
         return true;
     }
 
-    // Value, or SelStart/SelEnd without MultiSelect: `date` becomes the only
-    // selected date.
-    [[nodiscard]] Outcome set_value(const long date) {
-        if (!in_range(date)) {
-            return {false};
+    // ----- Set by a program
+
+    [[nodiscard]] Outcome set_value(const double date) {
+        if (day_of(date) < min()) {
+            return {35773};
+        }
+        if (day_of(date) > max()) {
+            return {35778};
         }
         select_one(date);
         return {};
     }
 
-    [[nodiscard]] Outcome set_sel_start(const long date) {
-        return set_selection(date, true);
+    // SelStart and SelEnd need MultiSelect. A start after the end, and an end
+    // before the start, leave that day alone selected.
+    [[nodiscard]] Outcome set_sel_start(const double date) {
+        const long day = day_of(date);
+        if (!multi_) {
+            return {35786};
+        }
+        if (!in_range(day) || end_ - day + 1 > most_) {
+            return {35770};
+        }
+        value_ = date;
+        start_ = day;
+        end_ = std::max(end_, day);
+        show(start_, end_);
+        return {};
     }
 
-    [[nodiscard]] Outcome set_sel_end(const long date) {
-        return set_selection(date, false);
+    [[nodiscard]] Outcome set_sel_end(const double date) {
+        const long day = day_of(date);
+        if (!multi_) {
+            return {35785};
+        }
+        if (!in_range(day) || day - start_ + 1 > most_) {
+            return {35770};
+        }
+        if (day < start_) {
+            select_one(static_cast<double>(day));
+            return {};
+        }
+        end_ = day;
+        show(start_, end_);
+        return {};
     }
 
     // MinDate and MaxDate: the range stays ordered and Value is brought inside.
-    [[nodiscard]] Outcome set_min(const long date) {
-        if (date > max_) {
-            return {false};
+    [[nodiscard]] Outcome set_min(const double date) {
+        if (day_of(date) < kMonthViewFirst) {
+            return {35772};
+        }
+        if (day_of(date) > max()) {
+            return {35775};
         }
         min_ = date;
-        if (value_ < min_) {
+        if (value() < min()) {
             select_one(min_);
         }
         return {};
     }
 
-    [[nodiscard]] Outcome set_max(const long date) {
-        if (date < min_) {
-            return {false};
+    [[nodiscard]] Outcome set_max(const double date) {
+        if (day_of(date) < min()) {
+            return {35774};
         }
         max_ = date;
-        if (value_ > max_) {
+        if (value() > max()) {
             select_one(max_);
         }
         return {};
     }
 
-    // Day, Month or Year of Value: a day beyond the end of the month is invalid
-    // for Day and brought back to the end of the month for Month and Year.
+    // Day, Month or Year of Value, which keeps its time. The day must exist in
+    // the month, and MultiSelect must be False.
     [[nodiscard]] Outcome set_part(const Part part, const long number) {
         const calendar::Parts of = parts();
         long year = of.year;
@@ -216,37 +318,50 @@ public:
         } else {
             day = number;
         }
-        if (year < calendar::kFirstYear || year > calendar::kLastYear ||
-            month < 1 || month > 12 || day < 1 ||
-            (part == Part::Day && day > calendar::days_in_month(year, month))) {
-            return {false};
+        if (year < calendar::parts(kMonthViewFirst).year ||
+            year > calendar::kLastYear || month < 1 || month > 12 || day < 1 ||
+            day > 31) {
+            return {380};
         }
-        day = std::min(day, calendar::days_in_month(year, month));
+        if (multi_) {
+            return {part == Part::Day     ? 35779
+                    : part == Part::Month ? 35781
+                                          : 35783};
+        }
+        if (day > calendar::days_in_month(year, month)) {
+            return {380};
+        }
         const long date = calendar::serial(year, month, day);
         if (!in_range(date)) {
-            return {false};
+            return {date < min() && part != Part::Year ? 35773 : 380};
         }
-        select_one(date);
+        select_one(static_cast<double>(date) + (value_ - std::floor(value_)));
         return {};
     }
 
+    // DayOfWeek and Week move Value to that day of its week, or to that week,
+    // and drop its time. (The numbers of the errors are those of the original,
+    // though the text of 35782 speaks of MultiSelect.)
     [[nodiscard]] Outcome set_weekday(const long weekday) {
         if (weekday < 1 || weekday > 7) {
-            return {false};
+            return {380};
         }
-        return set_value(value_ + (weekday - parts().weekday));
+        return multi_ ? Outcome{35779}
+                      : move_days(weekday - parts().weekday, 380);
     }
 
     [[nodiscard]] Outcome set_week(const long number) {
         if (number < 1 || number > 53) {
-            return {false};
+            return {380};
         }
-        return set_value(value_ + (number - week()) * 7);
+        return multi_ ? Outcome{35783}
+                      : move_days((number - week()) * 7, 35782);
     }
 
+    // ----- Worked by the user
+
     // The user selects `start` to `end` (one date without MultiSelect). Nothing
-    // is changed here: the caller raises SelChange, which may cancel, and then
-    // calls apply().
+    // is changed here: the caller calls apply() and raises SelChange.
     [[nodiscard]] Selection select(long start, long end) const {
         Selection result;
         if (!in_range(start) || !in_range(end)) {
@@ -268,58 +383,133 @@ public:
         return result;
     }
 
+    // The user scrolls the calendar so that it starts with the month `first`:
+    // Value keeps its day and moves to the nearest month shown, the days
+    // selected after it move with it.
+    [[nodiscard]] Selection scroll(const long first) {
+        shown_ = first;
+        const calendar::Parts of = parts();
+        const long month =
+            std::clamp(month_of(value()), shown_, shown_ + months_ - 1);
+        const long start = std::clamp(
+            first_of(month) - 1 +
+                std::min(of.day,
+                         calendar::days_in_month(month / 12, month % 12 + 1)),
+            min(), max());
+        Selection result;
+        result.accepted = true;
+        result.start = start;
+        result.end = std::min(start + (end_ - start_), max());
+        result.changed = result.start != start_ || result.end != end_;
+        return result;
+    }
+
     void apply(const Selection& selection) {
+        if (selection.start != value()) {
+            value_ = static_cast<double>(selection.start);
+        }
         start_ = selection.start;
         end_ = selection.end;
-        value_ = selection.start;
+        show(start_, end_);
     }
 
     [[nodiscard]] bool in_range(const long date) const {
-        return date >= min_ && date <= max_;
+        return date >= min() && date <= max();
     }
 
 private:
-    void select_one(const long date) {
-        value_ = date;
-        start_ = date;
-        end_ = date;
+    [[nodiscard]] static long day_of(const double serial) {
+        return static_cast<long>(std::floor(serial));
     }
 
-    // SelStart or SelEnd with MultiSelect keeps the selection within
-    // MaxSelCount days; without it they select one date.
-    [[nodiscard]] Outcome set_selection(const long date, const bool is_start) {
-        if (!in_range(date)) {
-            return {false};
+    [[nodiscard]] long first_visible(const long month) const {
+        const long first = first_of(month);
+        const long before = days_before(first);
+        return first - (before == 0 ? 7 : before);
+    }
+
+    // The days of its week before `date`.
+    [[nodiscard]] long days_before(const long date) const {
+        return (calendar::parts(date).weekday - first_day_ + 7) % 7;
+    }
+
+    // Scrolls as little as brings these days into view.
+    void show(const long start, const long end) {
+        if (month_of(start) < shown_) {
+            shown_ = month_of(start);
+        } else if (month_of(end) > shown_ + months_ - 1) {
+            shown_ = month_of(end) - months_ + 1;
         }
-        if (!multi_) {
-            select_one(date);
-            return {};
+    }
+
+    void select_one(const double date) {
+        value_ = date;
+        start_ = day_of(date);
+        end_ = start_;
+        show(start_, end_);
+    }
+
+    [[nodiscard]] Outcome move_days(const long days, const long above) {
+        const long date = value() + days;
+        if (date < min()) {
+            return {35773};
         }
-        long start = is_start ? date : start_;
-        long end = is_start ? end_ : date;
-        if (is_start && (end < start || end - start + 1 > most_)) {
-            end = start;  // a new start leaves a one-day selection
-        } else if (!is_start && end < start) {
-            start = end;
+        if (date > max()) {
+            return {above};
         }
-        if (end - start + 1 > most_) {
-            return {false};
-        }
-        start_ = start;
-        end_ = end;
-        value_ = start;
+        select_one(static_cast<double>(date));
         return {};
     }
 
-    long value_;
+    double value_;
     long start_;
     long end_;
-    long min_ = kMonthViewFirst;
-    long max_ = calendar::last_date();
+    double min_;
+    double max_;
+    long shown_;
+    long months_ = 1;
     bool multi_ = false;
     long most_ = 7;
     long first_day_ = 1;
 };
+
+// What Visual Basic 6 says with the errors of a MonthView.
+[[nodiscard]] inline const char* month_error_text(const long error) {
+    switch (error) {
+        case 35770:
+            return "An invalid date range was specified.";
+        case 35772:
+            return "An invalid date was specified for the MinDate property.";
+        case 35773:
+            return "A date was specified that does not fall within the MinDate "
+                   "and MaxDate properties.";
+        case 35774:
+            return "A value was specified for the MaxDate property that is "
+                   "lower than the current value of MinDate.";
+        case 35775:
+            return "A value was specified for the MinDate property that is "
+                   "higher than the current value of MaxDate.";
+        case 35778:
+            return "An error occurred in a call to the Windows MonthView "
+                   "control.";
+        case 35779:
+            return "Can't set Day property when MultiSelect = True.";
+        case 35781:
+            return "Can't set Month property when MultiSelect = True.";
+        case 35782:
+            return "Can't set Week property when MultiSelect = True.";
+        case 35783:
+            return "Can't set Year property when MultiSelect = True.";
+        case 35784:
+            return "Can't set MaxSelCount property when MultiSelect = False.";
+        case 35785:
+            return "Can't set SelEnd property when MultiSelect = False.";
+        case 35786:
+            return "Can't set SelStart property when MultiSelect = False.";
+        default:
+            return "Invalid property value";
+    }
+}
 
 }  // namespace wfc::mscomctl2
 

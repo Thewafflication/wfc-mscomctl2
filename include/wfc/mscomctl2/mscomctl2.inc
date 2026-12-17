@@ -489,16 +489,18 @@ void comctl_form_loaded(Interpreter& in, InstanceData& form) {
 // A calendar. Value is the selected date (SelStart and SelEnd with
 // MultiSelect, up to MaxSelCount days); Day, Month, Year, DayOfWeek and Week
 // are the parts of Value; MinDate and MaxDate keep it in range (380 outside).
-// VisibleDays(1 to 42) are the days the calendar shows for the month of
-// Value, DayBold(date) marks a day. The user selecting a date raises
-// SelChange(StartDate, EndDate, Cancel) and then DateClick(date); a double
-// click adds DateDblClick. Dates in scripts are `yyyy-mm-dd`. The behaviour
-// follows the documented control; there is no reference probe.
+// VisibleDays(1 to 42) are the days the calendar shows, DayBold(date) marks one
+// of them. The user selecting a date raises SelChange(StartDate, EndDate,
+// Cancel) and then DateClick(date); a double click adds DateDblClick. Dates in
+// scripts are `yyyy-mm-dd`. Measured with WFC's control-probe-9.
 
 namespace {
 
 struct MonthViewState final : OcxState {
     wfc::mscomctl2::DayBold bold;
+    long shown = 0;  // the first month shown (month_of), 0 not yet known
+    // The selection before the one whose SelChange was cancelled.
+    std::optional<wfc::mscomctl2::MonthViewModel> cancelled;
 };
 
 [[nodiscard]] MonthViewState& month_state(ControlObject& self) {
@@ -522,7 +524,7 @@ struct MonthViewState final : OcxState {
     const auto found = self.values.find(name);
     if (found != self.values.end()) {
         if (const auto* date = std::get_if<DateValue>(&found->second)) {
-            return std::floor(date->serial);
+            return date->serial;
         }
     }
     return fallback;
@@ -552,7 +554,7 @@ struct MonthViewState final : OcxState {
 }
 
 [[nodiscard]] double month_sel_start(ControlObject& self) {
-    return month_date_of(self, "selstart", month_value(self));
+    return month_date_of(self, "selstart", std::floor(month_value(self)));
 }
 
 [[nodiscard]] double month_sel_end(ControlObject& self) {
@@ -573,50 +575,6 @@ struct MonthViewState final : OcxState {
     return true;
 }
 
-// The properties of the control as the library's model of its behaviour
-// (wfc/mscomctl2/monthview.hpp).
-[[nodiscard]] wfc::mscomctl2::MonthViewModel month_model(ControlObject& self) {
-    wfc::mscomctl2::MonthViewModel model{
-        static_cast<long>(month_value(self)),
-        static_cast<long>(month_sel_start(self)),
-        static_cast<long>(month_sel_end(self)),
-        static_cast<long>(month_min(self)), static_cast<long>(month_max(self))};
-    model.set_multi_select(property_flag(self, "multiselect"));
-    model.set_max_sel_count(property_whole(self, "maxselcount"));
-    model.set_first_day(property_whole(self, "startofweek"));
-    return model;
-}
-
-// Keeps what changing `member` did to the model: the member itself, and the
-// selection when it moved or `member` is one of its dates.
-void month_store(ControlObject& self,
-                 const wfc::mscomctl2::MonthViewModel& before,
-                 const wfc::mscomctl2::MonthViewModel& after,
-                 const std::string& member) {
-    if (member == "mindate" || member == "maxdate") {
-        self.values[member] = month_date_value(static_cast<double>(
-            member == "mindate" ? after.min() : after.max()));
-    }
-    const bool selection = member == "value" || member == "selstart" ||
-                           member == "selend" || member == "day" ||
-                           member == "month" || member == "year";
-    if (selection || after.value() != before.value() ||
-        after.sel_start() != before.sel_start() ||
-        after.sel_end() != before.sel_end()) {
-        self.values["value"] =
-            month_date_value(static_cast<double>(after.value()));
-        self.values["selstart"] =
-            month_date_value(static_cast<double>(after.sel_start()));
-        self.values["selend"] =
-            month_date_value(static_cast<double>(after.sel_end()));
-    }
-}
-
-// The first day of the week, 1 (Sunday) to 7.
-[[nodiscard]] long month_first_day(ControlObject& self) {
-    return month_model(self).first_day();
-}
-
 // A numeric or Boolean property (1 for True), the default when it is not set.
 [[nodiscard]] long property_or_default(ControlObject& self, const char* name) {
     const auto found = self.values.find(name);
@@ -629,6 +587,68 @@ void month_store(ControlObject& self,
     const auto* flag = std::get_if<bool>(&*value);
     return flag != nullptr ? static_cast<long>(*flag)
                            : static_cast<long>(as_double(*value));
+}
+
+// The properties of the control as the library's model of its behaviour
+// (wfc/mscomctl2/monthview.hpp).
+[[nodiscard]] wfc::mscomctl2::MonthViewModel month_model(ControlObject& self) {
+    wfc::mscomctl2::MonthViewModel model{
+        month_value(self), static_cast<long>(month_sel_start(self)),
+        static_cast<long>(month_sel_end(self)), month_min(self),
+        month_max(self)};
+    model.set_multi_select(property_flag(self, "multiselect"));
+    model.set_max_sel_count(property_whole(self, "maxselcount"));
+    model.set_first_day(property_whole(self, "startofweek"));
+    const long months = property_or_default(self, "monthrows") *
+                        property_or_default(self, "monthcolumns");
+    if (const long shown = month_state(self).shown; shown != 0) {
+        model.restore_view(shown, months);
+    } else {
+        model.set_months(months);
+    }
+    return model;
+}
+
+// Keeps what changing `member` did to the model: the member itself, the
+// selection when it moved or `member` is one of its dates, and the months
+// shown. With other months the days lose their bold (GetDayBold is asked
+// again).
+void month_store(ControlObject& self,
+                 const wfc::mscomctl2::MonthViewModel& before,
+                 const wfc::mscomctl2::MonthViewModel& after,
+                 const std::string& member) {
+    if (member == "mindate" || member == "maxdate") {
+        self.values[member] = month_date_value(
+            member == "mindate" ? after.min_serial() : after.max_serial());
+    }
+    const bool selection = member == "value" || member == "selstart" ||
+                           member == "selend" || member == "day" ||
+                           member == "month" || member == "year";
+    if (selection || after.value_serial() != before.value_serial() ||
+        after.sel_start() != before.sel_start() ||
+        after.sel_end() != before.sel_end()) {
+        self.values["value"] = month_date_value(after.value_serial());
+        self.values["selstart"] =
+            month_date_value(static_cast<double>(after.sel_start()));
+        self.values["selend"] =
+            month_date_value(static_cast<double>(after.sel_end()));
+    }
+    auto& state = month_state(self);
+    state.shown = after.shown();
+    if (after.shown() != before.shown() || after.months() != before.months() ||
+        after.multi_select() != before.multi_select()) {
+        state.bold.clear();
+    }
+}
+
+[[nodiscard]] NativeFailure month_failure(const long error) {
+    return NativeFailure{static_cast<int>(error),
+                         wfc::mscomctl2::month_error_text(error)};
+}
+
+// The first day of the week, 1 (Sunday) to 7.
+[[nodiscard]] long month_first_day(ControlObject& self) {
+    return month_model(self).first_day();
 }
 
 // The size of that many months: the measured one, or what the calendar of the
@@ -676,9 +696,10 @@ void month_store(ControlObject& self,
     const auto model = month_model(self);
     const auto parts = model.parts();
     if (member == "hittest" || member == "computecontrolsize") {
-        // HitTest(x, y, Date) in pixels gives the area (MonthViewHitTestAreas)
-        // and sets Date; ComputeControlSize(Rows, Columns, Width, Height) sets
-        // Width and Height (twips) from the system calendar.
+        // HitTest(x, y, Date) in the units of the form gives the area
+        // (MonthViewHitTestAreas) and sets Date, to 0 off the days;
+        // ComputeControlSize(Rows, Columns, Width, Height) sets Width and
+        // Height (twips) from the system calendar.
         const auto number = [&](const std::size_t at) {
             return at < arguments.size() ? as_double(arguments[at].value) : 0.0;
         };
@@ -693,20 +714,23 @@ void month_store(ControlObject& self,
                          : nullptr;
         if (member == "hittest") {
             long area = 6;  // mvwNoWhere
-            double date = value;
-            if (host != nullptr &&
-                host->month_hit(self.window, static_cast<long>(number(0)),
-                                static_cast<long>(number(1)), area, date) &&
-                area != 6) {
-                give(2, month_date_value(date));
+            double date = 0.0;
+            double x = number(0);
+            double y = number(1);
+            FormSupport::container_twips(self, x, y);
+            if (host == nullptr ||
+                !host->month_hit(self.window, x, y, area, date) || area < 1 ||
+                area > 5) {
+                date = 0.0;
             }
+            give(2, month_date_value(date));
             result = Value{static_cast<Int16>(area)};
         } else {
             const auto size =
                 month_control_size(in, self, static_cast<long>(number(0)),
                                    static_cast<long>(number(1)));
-            give(2, Value{static_cast<float>(size.width)});
-            give(3, Value{static_cast<float>(size.height)});
+            give(2, Value{wfc::mscomctl2::through_himetric(size.width)});
+            give(3, Value{wfc::mscomctl2::through_himetric(size.height)});
             result = Value{Empty{}};
         }
         return true;
@@ -737,9 +761,7 @@ void month_store(ControlObject& self,
                 ? 0
                 : static_cast<long>(as_double(arguments[0].value));
         long date = 0;
-        if (!model.visible_day(index, date,
-                               property_or_default(self, "monthrows") *
-                                   property_or_default(self, "monthcolumns"))) {
+        if (!model.visible_day(index, date)) {
             failure = NativeFailure{380, "Invalid property value"};
             return true;
         }
@@ -752,6 +774,10 @@ void month_store(ControlObject& self,
     } else if (member == "daybold") {
         const double day =
             arguments.empty() ? 0.0 : month_argument(arguments[0].value);
+        if (!model.is_visible(static_cast<long>(day))) {
+            failure = month_failure(35773);
+            return true;
+        }
         result = Value{month_state(self).bold.is_bold(static_cast<long>(day))};
     } else {
         return false;
@@ -771,6 +797,7 @@ void month_fit(Interpreter& in, ControlObject& self) {
             self.window,
             ui::Rect{number_property(self, "left"),
                      number_property(self, "top"), size.width, size.height});
+        comctl_push(in, self);  // there is room for the months now
     }
 }
 
@@ -787,6 +814,10 @@ void month_fit(Interpreter& in, ControlObject& self) {
             return invalid();
         }
         const long day = static_cast<long>(month_argument(arguments[0].value));
+        if (!month_model(self).is_visible(day)) {
+            failure = month_failure(35773);
+            return true;
+        }
         month_state(self).bold.set(day, month_truthy(value));
         return true;
     }
@@ -800,7 +831,7 @@ void month_fit(Interpreter& in, ControlObject& self) {
         if (date == nullptr) {
             return invalid();
         }
-        const long wanted = static_cast<long>(std::floor(date->serial));
+        const double wanted = date->serial;
         auto model = month_model(self);
         const auto before = model;
         const auto outcome = member == "mindate"   ? model.set_min(wanted)
@@ -809,8 +840,9 @@ void month_fit(Interpreter& in, ControlObject& self) {
                              : member == "selstart"
                                  ? model.set_sel_start(wanted)
                                  : model.set_sel_end(wanted);
-        if (!outcome.valid) {
-            return invalid();
+        if (!outcome.valid()) {
+            failure = month_failure(outcome.error);
+            return true;
         }
         month_store(self, before, model, member);
         return true;
@@ -820,20 +852,25 @@ void month_fit(Interpreter& in, ControlObject& self) {
         if (!coerce_row(in, self, member, converted, failure)) {
             return true;
         }
-        const long refused =
-            wfc::mscomctl2::MonthViewModel::max_sel_count_error(
-                static_cast<long>(as_double(converted)),
-                property_flag(self, "multiselect"));
-        if (refused == 380) {
-            return invalid();
-        }
-        if (refused != 0) {
-            failure = NativeFailure{static_cast<int>(refused),
-                                    "Can't set MaxSelCount property when "
-                                    "MultiSelect = False."};
+        if (const long refused = month_model(self).max_sel_count_error(
+                static_cast<long>(as_double(converted)));
+            refused != 0) {
+            failure = month_failure(refused);
             return true;
         }
         self.values[member] = std::move(converted);
+        return true;
+    }
+    if (member == "multiselect") {
+        Value converted = value;
+        if (!coerce_row(in, self, member, converted, failure)) {
+            return true;
+        }
+        auto model = month_model(self);
+        const auto before = model;
+        model.set_multi_select(month_truthy(converted));
+        self.values[member] = std::move(converted);
+        month_store(self, before, model, member);
         return true;
     }
     if (member == "monthrows" || member == "monthcolumns" ||
@@ -854,7 +891,12 @@ void month_fit(Interpreter& in, ControlObject& self) {
                 "MonthCols) to be greater than 12."};
             return true;
         }
+        auto model = month_model(self);
+        const auto before = model;
         self.values[member] = std::move(converted);
+        model.set_months(property_or_default(self, "monthrows") *
+                         property_or_default(self, "monthcolumns"));
+        month_store(self, before, model, member);
         comctl_push(in, self);  // the window has its week numbers
         month_fit(in, self);
         return true;
@@ -870,8 +912,9 @@ void month_fit(Interpreter& in, ControlObject& self) {
         const auto before = model;
         const auto outcome = member == "week" ? model.set_week(number)
                                               : model.set_weekday(number);
-        if (!outcome.valid) {
-            return invalid();
+        if (!outcome.valid()) {
+            failure = month_failure(outcome.error);
+            return true;
         }
         month_store(self, before, model, member);
         return true;
@@ -889,8 +932,9 @@ void month_fit(Interpreter& in, ControlObject& self) {
             : member == "month" ? wfc::mscomctl2::MonthViewModel::Part::Month
                                 : wfc::mscomctl2::MonthViewModel::Part::Day,
             number);
-        if (!outcome.valid) {
-            return invalid();
+        if (!outcome.valid()) {
+            failure = month_failure(outcome.error);
+            return true;
         }
         month_store(self, before, model, member);
         return true;
@@ -900,10 +944,63 @@ void month_fit(Interpreter& in, ControlObject& self) {
 
 namespace {
 
-// The user selected `start` to `end` (one date unless MultiSelect): SelChange
-// runs first and can cancel, then DateClick.
+// The user selected other dates: the control has them when SelChange runs. Its
+// Cancel gives the old ones back after the DateClick that follows, so only for
+// a click, and only without MultiSelect (measured).
+[[nodiscard]] bool month_select(
+    Interpreter& in, ControlObject& self,
+    const wfc::mscomctl2::MonthViewModel& before,
+    wfc::mscomctl2::MonthViewModel model,
+    const wfc::mscomctl2::MonthViewModel::Selection& selection,
+    const bool click) {
+    model.apply(selection);
+    month_store(self, before, model, "value");
+    auto& cancelled = month_state(self).cancelled;
+    cancelled.reset();
+    std::vector<Value> arguments{
+        month_date_value(static_cast<double>(selection.start)),
+        month_date_value(static_cast<double>(selection.end)), Value{false}};
+    const auto form = self.form.lock();
+    if (form != nullptr &&
+        !FormSupport::raise(in, *form, self.name, self.index, "selchange",
+                            arguments, FormSupport::offset_of(in))) {
+        return false;
+    }
+    if (click && !before.multi_select() && month_truthy(arguments[2])) {
+        cancelled = before;
+    }
+    return true;
+}
+
+// DateClick, and the end of a cancelled selection.
+[[nodiscard]] bool month_click(Interpreter& in, ControlObject& self,
+                               const double date) {
+    if (!raise_event(in, self, "DateClick", {month_date_value(date)})) {
+        return false;
+    }
+    auto& cancelled = month_state(self).cancelled;
+    if (cancelled.has_value()) {
+        const auto old = *cancelled;
+        cancelled.reset();
+        month_store(self, month_model(self), old, "value");
+        answer_host(in, self);
+        return true;
+    }
+    // The clicked date has no time, also where it was selected before.
+    const auto before = month_model(self);
+    if (!before.multi_select() && static_cast<double>(before.value()) == date &&
+        before.value_serial() != date) {
+        auto model = before;
+        static_cast<void>(model.set_value(date));
+        month_store(self, before, model, "value");
+    }
+    return true;
+}
+
+// The user selects `start` to `end` (one date unless MultiSelect) with one
+// click or drag.
 [[nodiscard]] bool month_user_select(Interpreter& in, ControlObject& self,
-                                     double start, double end,
+                                     const double start, const double end,
                                      const bool double_click) {
     const auto model = month_model(self);
     const auto selection =
@@ -911,34 +1008,19 @@ namespace {
     if (!selection.accepted) {
         return true;
     }
-    start = static_cast<double>(selection.start);
-    end = static_cast<double>(selection.end);
-    const bool changed = selection.changed;
-    if (changed) {
-        std::vector<Value> arguments{month_date_value(start),
-                                     month_date_value(end), Value{false}};
-        const auto form = self.form.lock();
-        if (form != nullptr &&
-            !FormSupport::raise(in, *form, self.name, self.index, "selchange",
-                                arguments, FormSupport::offset_of(in))) {
-            return false;
-        }
-        if (!month_truthy(arguments[2])) {
-            self.values["selstart"] = month_date_value(start);
-            self.values["selend"] = month_date_value(end);
-            self.values["value"] = month_date_value(start);
-        }
-    }
-    if (!raise_event(in, self, "DateClick", {month_date_value(start)})) {
+    if (selection.changed &&
+        !month_select(in, self, model, model, selection, true)) {
         return false;
     }
-    return !double_click ||
-           raise_event(in, self, "DateDblClick", {month_date_value(start)});
+    const auto first = static_cast<double>(selection.start);
+    return month_click(in, self, first) &&
+           (!double_click ||
+            raise_event(in, self, "DateDblClick", {month_date_value(first)}));
 }
 
 // The calendar shows `count` days from `start`: GetDayBold(StartDate, Count,
 // State()) runs with State a Boolean array (0 to Count - 1) and the days it
-// sets are bold from then on, the others of that stretch are not.
+// sets are bold from then on.
 [[nodiscard]] bool month_get_day_bold(Interpreter& in, ControlObject& self,
                                       const double start, const long count) {
     if (count < 1 || count > 400) {
@@ -968,8 +1050,6 @@ namespace {
         if (static_cast<std::size_t>(at) < result->elements.size() &&
             month_truthy(result->elements[static_cast<std::size_t>(at)])) {
             bold.set(day, true);
-        } else {
-            bold.set(day, false);
         }
     }
     if (bold != before) {
@@ -982,7 +1062,9 @@ namespace {
 }  // namespace
 
 // Scripted input: `click|dblclick yyyy-mm-dd`, `select yyyy-mm-dd yyyy-mm-dd`,
-// `getdaybold yyyy-mm-dd count`.
+// `scroll yyyy-mm-01`, `getdaybold yyyy-mm-dd count`. The window tells the
+// parts of a click: `selchange start end [click]`, `dateclick start`,
+// `datedblclick start`, and `scroll`.
 [[nodiscard]] bool monthview_input(Interpreter& in, ControlObject& self,
                                    const std::string& action,
                                    const std::string& rest) {
@@ -998,6 +1080,40 @@ namespace {
     if (action == "getdaybold") {
         return month_get_day_bold(
             in, self, start, second.empty() ? 0 : std::atol(second.c_str()));
+    }
+    if (action == "selchange") {
+        std::string how;
+        words >> how;
+        if (!month_parse(second, end)) {
+            return true;
+        }
+        const auto model = month_model(self);
+        const auto selection =
+            model.select(static_cast<long>(start), static_cast<long>(end));
+        return !selection.accepted ||
+               month_select(in, self, model, model, selection, how == "click");
+    }
+    if (action == "dateclick") {
+        return month_click(in, self, start);
+    }
+    if (action == "datedblclick") {
+        return raise_event(in, self, "DateDblClick", {month_date_value(start)});
+    }
+    if (action == "scroll") {
+        // To the month of this date: Value follows.
+        const auto before = month_model(self);
+        auto model = before;
+        const auto selection = model.scroll(
+            wfc::mscomctl2::MonthViewModel::month_of(static_cast<long>(start)));
+        if (selection.changed) {
+            if (!month_select(in, self, before, model, selection, false)) {
+                return false;
+            }
+        } else {
+            month_store(self, before, model, action);
+        }
+        answer_host(in, self);
+        return true;
     }
     if (action == "click" || action == "dblclick") {
         return month_user_select(in, self, start, start, action == "dblclick");
@@ -1030,7 +1146,15 @@ void calendar_colors(ControlObject& self,
 }
 
 void monthview_snapshot(ControlObject& self, ui::CommonSnapshot& snapshot) {
+    const auto model = month_model(self);
+    month_state(self).shown = model.shown();
     snapshot.date_value = month_value(self);
+    snapshot.date_first = static_cast<double>(
+        wfc::mscomctl2::MonthViewModel::first_of(model.shown()));
+    snapshot.date_shown = static_cast<double>(model.first_visible());
+    snapshot.days_shown = model.visible_count();
+    snapshot.months = model.months();
+    snapshot.scroll_rate = property_or_default(self, "scrollrate");
     snapshot.date_start = month_sel_start(self);
     snapshot.date_end = month_sel_end(self);
     snapshot.date_min = month_min(self);

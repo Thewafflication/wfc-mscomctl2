@@ -38,11 +38,14 @@ Private Sub Form_Load()
     Month1.Month = 3
     Debug.Print Format$(Month1.Value, "yyyy-mm-dd")
     Month1.Day = 31
+    On Error Resume Next
     Month1.Month = 4
-    Debug.Print "clamped"; Format$(Month1.Value, "yyyy-mm-dd")
+    Debug.Print "keeps the day"; Err.Number; Format$(Month1.Value, "yyyy-mm-dd")
+    Err.Clear
+    Month1.Day = 30
+    Month1.Month = 4
     Month1.Year = 2027
     Debug.Print Format$(Month1.Value, "yyyy-mm-dd")
-    On Error Resume Next
     Month1.Day = 31
     Debug.Print "badday"; Err.Number; Month1.Day
     Err.Clear
@@ -63,6 +66,9 @@ Private Sub Form_Load()
     Month1.DayBold(DateSerial(2027, 6, 15)) = True
     Debug.Print "bold"; Month1.DayBold(DateSerial(2027, 6, 15)); Month1.DayBold(DateSerial(2027, 6, 16))
     Month2.SelStart = DateSerial(2026, 10, 10)
+    Debug.Print "too far from the end"; Err.Number
+    Err.Clear
+    Month2.Value = DateSerial(2026, 10, 10)
     Month2.SelEnd = DateSerial(2026, 10, 12)
     Debug.Print "multi"; Format$(Month2.SelStart, "yyyy-mm-dd"); Format$(Month2.SelEnd, "yyyy-mm-dd")
     Month2.SelEnd = DateSerial(2026, 10, 20)

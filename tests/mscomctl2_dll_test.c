@@ -385,12 +385,17 @@ static VARIANT wfc_long(long number) {
 }
 
 /* A refused property: error 380 (Invalid property value). */
-static int wfc_refused(HRESULT hr, EXCEPINFO* exception) {
-    int refused = hr == DISP_E_EXCEPTION && (exception->scode & 0xFFFF) == 380;
+static int wfc_refused_with(HRESULT hr, EXCEPINFO* exception, int number) {
+    int refused =
+        hr == DISP_E_EXCEPTION && (exception->scode & 0xFFFF) == number;
     SysFreeString(exception->bstrSource);
     SysFreeString(exception->bstrDescription);
     memset(exception, 0, sizeof(*exception));
     return refused;
+}
+
+static int wfc_refused(HRESULT hr, EXCEPINFO* exception) {
+    return wfc_refused_with(hr, exception, 380);
 }
 
 static double wfc_date_of(IDispatch* control, const wchar_t* name) {
@@ -486,11 +491,11 @@ static void wfc_check_monthview(const wchar_t* dll_path) {
     args[0] = wfc_long(31);
     wfc_call(control, L"Day", DISPATCH_PROPERTYPUT, args, 1, NULL, NULL);
     args[0] = wfc_long(2);
-    if (wfc_call(control, L"Month", DISPATCH_PROPERTYPUT, args, 1, NULL,
-                 NULL) != S_OK ||
-        wfc_short_of(control, L"Day") != 28) {
-        wfc_check_fail("Month 2 did not bring Day to the month's end in",
-                       dll_path);
+    if (!wfc_refused(wfc_call(control, L"Month", DISPATCH_PROPERTYPUT, args, 1,
+                              NULL, &exception),
+                     &exception) ||
+        wfc_short_of(control, L"Day") != 31) {
+        wfc_check_fail("Month 2 from the 31st was not error 380 in", dll_path);
     }
     args[0] = wfc_long(13);
     if (!wfc_refused(wfc_call(control, L"Month", DISPATCH_PROPERTYPUT, args, 1,
@@ -506,16 +511,16 @@ static void wfc_check_monthview(const wchar_t* dll_path) {
         wfc_date_of(control, L"Value") != 45010) {
         wfc_check_fail("MinDate did not bring Value up in", dll_path);
     }
-    if (!wfc_refused(wfc_updown_put(control, L"DayOfWeek", 1, &exception),
-                     &exception) ||
+    if (!wfc_refused_with(wfc_updown_put(control, L"DayOfWeek", 1, &exception),
+                          &exception, 35773) ||
         wfc_date_of(control, L"Value") != 45010) {
         wfc_check_fail("DayOfWeek moved Value below MinDate in", dll_path);
     }
     args[0] = wfc_date(45000);
-    if (!wfc_refused(wfc_call(control, L"Value", DISPATCH_PROPERTYPUT, args, 1,
-                              NULL, &exception),
-                     &exception)) {
-        wfc_check_fail("Value below MinDate was not error 380 in", dll_path);
+    if (!wfc_refused_with(wfc_call(control, L"Value", DISPATCH_PROPERTYPUT,
+                                   args, 1, NULL, &exception),
+                          &exception, 35773)) {
+        wfc_check_fail("Value below MinDate was not error 35773 in", dll_path);
     }
     /* DayBold(date): the date is the index, the value comes first. */
     args[0] = wfc_bool(1);
@@ -530,6 +535,14 @@ static void wfc_check_monthview(const wchar_t* dll_path) {
                   NULL);
     if (hr != S_OK || result.vt != VT_BOOL || result.boolVal == VARIANT_FALSE) {
         wfc_check_fail("DayBold did not keep a bold day in", dll_path);
+    }
+    /* A day that is not shown has no DayBold. */
+    args[0] = wfc_date(45100);
+    if (!wfc_refused_with(wfc_call(control, L"DayBold", DISPATCH_PROPERTYGET,
+                                   args, 1, &result, &exception),
+                          &exception, 35773)) {
+        wfc_check_fail("DayBold of a hidden day was not error 35773 in",
+                       dll_path);
     }
     args[0] = wfc_date(45013);
     hr = wfc_call(control, L"DayBold", DISPATCH_PROPERTYGET, args, 1, &result,
@@ -552,6 +565,38 @@ static void wfc_check_monthview(const wchar_t* dll_path) {
                               args, 1, &result, &exception),
                      &exception)) {
         wfc_check_fail("VisibleDays(43) was not error 380 in", dll_path);
+    }
+    /* Three months from January: the days run to 2023-05-06 (45052), and the
+     * days that were bold are not any more. */
+    args[0] = wfc_long(3);
+    if (wfc_call(control, L"MonthColumns", DISPATCH_PROPERTYPUT, args, 1, NULL,
+                 NULL) != S_OK ||
+        wfc_short_of(control, L"MonthColumns") != 3) {
+        wfc_check_fail("cannot show three months in", dll_path);
+    }
+    args[0] = wfc_long(1);
+    hr = wfc_call(control, L"VisibleDays", DISPATCH_PROPERTYGET, args, 1,
+                  &result, NULL);
+    if (hr != S_OK || result.date != 44920) {
+        wfc_check_fail("three months do not start with January in", dll_path);
+    }
+    args[0] = wfc_date(45012);
+    hr = wfc_call(control, L"DayBold", DISPATCH_PROPERTYGET, args, 1, &result,
+                  NULL);
+    if (hr != S_OK || result.boolVal != VARIANT_FALSE) {
+        wfc_check_fail("a day stayed bold with other months in", dll_path);
+    }
+    args[0] = wfc_long(13);
+    if (!wfc_refused_with(wfc_call(control, L"MonthRows", DISPATCH_PROPERTYPUT,
+                                   args, 1, NULL, &exception),
+                          &exception, 35776)) {
+        wfc_check_fail("MonthRows 13 was not error 35776 in", dll_path);
+    }
+    args[0] = wfc_long(5);
+    if (!wfc_refused_with(wfc_call(control, L"MonthRows", DISPATCH_PROPERTYPUT,
+                                   args, 1, NULL, &exception),
+                          &exception, 35777)) {
+        wfc_check_fail("15 months were not error 35777 in", dll_path);
     }
     args[0] = wfc_long(3);
     if (wfc_call(control, L"MaxSelCount", DISPATCH_PROPERTYPUT, args, 1, NULL,
@@ -577,10 +622,10 @@ static void wfc_check_monthview(const wchar_t* dll_path) {
         wfc_check_fail("a selection of three days was refused in", dll_path);
     }
     args[0] = wfc_date(45015);
-    if (!wfc_refused(wfc_call(control, L"SelEnd", DISPATCH_PROPERTYPUT, args, 1,
-                              NULL, &exception),
-                     &exception)) {
-        wfc_check_fail("a selection of four days was not error 380 in",
+    if (!wfc_refused_with(wfc_call(control, L"SelEnd", DISPATCH_PROPERTYPUT,
+                                   args, 1, NULL, &exception),
+                          &exception, 35770)) {
+        wfc_check_fail("a selection of four days was not error 35770 in",
                        dll_path);
     }
     control->lpVtbl->Release(control);

@@ -12,7 +12,7 @@
 \def\TCID{TC-0015}
 \def\TCTitle{Corpus 220: MonthView HitTest and ComputeControlSize without a window}
 \def\TCPurpose{%
-  Verify that HitTest answers mvwNoWhere (6) and leaves the date alone, and that ComputeControlSize gives size 0, when the form has no window (a script run).}
+  Verify that HitTest answers mvwNoWhere (6) and sets the date to 0, and that ComputeControlSize gives the measured size of one month, when the form has no window (a script run).}
 \def\TCPriority{\TCPriorityHigh}
 
 \def\TCRequirementRef{REQ-0003}
@@ -39,7 +39,7 @@
     \item Compare the Immediate-window output with \texttt{220-mscomctl2-monthview-hittest.debug} and standard output with the empty \texttt{220-mscomctl2-monthview-hittest.expected}.
   \end{enumerate}}
 \def\TCExpectedResult{%
-  The output is \texttt{hit 6 2000-01-01} and \texttt{size 0  0} (with the spacing of Debug.Print), equal to the stored file.}
+  The output is \texttt{hit 6 1899-12-30} and \texttt{size 2700.284  2369.764} (with the spacing of Debug.Print), equal to the stored file.}
 \def\TCPostConditions{%
   No files are written; the interpreter's windows are closed by the script.}
 

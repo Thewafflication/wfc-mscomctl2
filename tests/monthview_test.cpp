@@ -46,35 +46,65 @@ int main() {
     expect(calendar::week_of_year(calendar::serial(2026, 11, 7), 1) == 44,
            "7 November 2026, as VB6 numbers it");
 
-    const long day = calendar::serial(2024, 5, 15);  // a Wednesday
+    const auto date = [](const long year, const long month, const long day) {
+        return static_cast<double>(calendar::serial(year, month, day));
+    };
+    const auto selects = [](const MonthViewModel& model, const double start,
+                            const double end) {
+        return model.sel_start() == static_cast<long>(start) &&
+               model.sel_end() == static_cast<long>(end);
+    };
+    using Part = MonthViewModel::Part;
+    const double day = date(2026, 3, 14);  // a Saturday
+    const long whole = calendar::serial(2026, 3, 14);
+
     MonthViewModel model{day};
-    expect(model.value() == day && model.sel_start() == day &&
-               model.sel_end() == day,
+    expect(model.value() == whole && selects(model, day, day),
            "a new control selects its date");
 
-    // The 42 days: May 2024 starts on a Wednesday, so a Sunday-first calendar
-    // begins on Sunday April 28; from Monday it begins on April 29.
-    long first = 0;
-    expect(
-        model.visible_day(1, first) && first == calendar::serial(2024, 4, 28),
-        "the first visible day from Sunday");
-    model.set_first_day(2);
-    expect(
-        model.visible_day(1, first) && first == calendar::serial(2024, 4, 29),
-        "the first visible day from Monday");
-    expect(model.visible_day(42, first), "the last visible day");
-    expect(!model.visible_day(0, first) && !model.visible_day(43, first),
+    // The days shown: six weeks, and a whole week of February above a March
+    // that starts with the first day of the week.
+    long shown = 0;
+    expect(model.visible_day(1, shown) &&
+               shown == calendar::serial(2026, 2, 22) &&
+               model.visible_day(42, shown) &&
+               shown == calendar::serial(2026, 4, 4),
+           "March 2026 from Sunday");
+    expect(!model.visible_day(0, shown) && !model.visible_day(43, shown),
            "VisibleDays outside 1 to 42");
-    // Several months: to the last day shown for the last one (measured).
-    MonthViewModel march(calendar::serial(2001, 3, 15));
-    expect(march.visible_day(77, first, 2) &&
-               first == calendar::serial(2001, 5, 12) &&
-               !march.visible_day(78, first, 2),
-           "VisibleDays of two months");
-    expect(MonthViewModel(calendar::serial(2001, 12, 1))
-                   .visible_day(77, first, 2) &&
-               first == calendar::serial(2002, 2, 9),
-           "VisibleDays into the next year");
+    model.set_first_day(2);
+    expect(model.first_visible() == calendar::serial(2026, 2, 23),
+           "March 2026 from Monday");
+    model.set_first_day(0x10002);
+    expect(model.first_day() == 2, "flag bits above the day are dropped");
+    model.set_first_day(9);
+    expect(model.first_day() == 1, "a bad first day is Sunday");
+
+    // Several months: the view stays while Value is in it, and scrolls as far
+    // as Value needs.
+    model = MonthViewModel{date(2026, 6, 10)};
+    model.set_months(2);
+    expect(model.first_visible() == calendar::serial(2026, 5, 31) &&
+               model.visible_count() == 70,
+           "June and July");
+    expect(model.set_value(date(2026, 7, 10)).valid() &&
+               model.first_visible() == calendar::serial(2026, 5, 31),
+           "a Value in view moves nothing");
+    expect(model.set_value(date(2026, 8, 10)).valid() &&
+               model.first_visible() == calendar::serial(2026, 6, 28),
+           "a later Value comes into the last month");
+    expect(model.set_value(day).valid() &&
+               model.first_visible() == calendar::serial(2026, 2, 22) &&
+               model.visible_count() == 77,
+           "an earlier Value comes into the first month");
+    // More months start with January once that shows Value.
+    model.set_months(4);
+    expect(model.first_visible() == calendar::serial(2025, 12, 28) &&
+               model.visible_count() == 133,
+           "four months with March start with January");
+    model.set_months(1);
+    expect(model.first_visible() == calendar::serial(2026, 2, 22),
+           "one month again");
     expect(
         wfc::mscomctl2::month_size(1, 1, false, false).width == 2700.0 &&
             wfc::mscomctl2::month_size(2, 3, false, false).width == 8160.0 &&
@@ -83,86 +113,124 @@ int main() {
             wfc::mscomctl2::month_size(1, 1, true, true).width == 3105.0 &&
             wfc::mscomctl2::month_size(2, 3, true, true).width == 9375.0,
         "the size of several months");
-    model.set_first_day(0x10002);
-    expect(model.first_day() == 2, "flag bits above the day are dropped");
-    model.set_first_day(9);
-    expect(model.first_day() == 1, "a bad first day is Sunday");
+    expect(wfc::mscomctl2::through_himetric(9285.0) == 9285.166F &&
+               wfc::mscomctl2::through_himetric(4515.0) == 4515.024F,
+           "the sizes ComputeControlSize gives");
 
-    // Parts of Value.
-    expect(model.set_part(MonthViewModel::Part::Day, 31).valid &&
-               model.value() == calendar::serial(2024, 5, 31),
-           "Day 31");
-    expect(model.set_part(MonthViewModel::Part::Month, 2).valid &&
-               model.value() == calendar::serial(2024, 2, 29),
-           "Month 2 brings Day back to the end of the month");
-    expect(!model.set_part(MonthViewModel::Part::Day, 30).valid,
-           "Day 30 in February is invalid");
-    expect(!model.set_part(MonthViewModel::Part::Month, 13).valid,
-           "Month 13 is invalid");
-    expect(!model.set_part(MonthViewModel::Part::Year, 1600).valid,
-           "Year 1600 is invalid");
+    // Parts of Value: no day is brought back to the end of a month.
+    model = MonthViewModel{day + 0.5};
+    expect(model.set_part(Part::Day, 15).valid() &&
+               model.value_serial() == day + 1.5,
+           "Day keeps the time");
+    expect(model.set_week(12).valid() && model.value_serial() == day + 8.0,
+           "Week drops the time");
+    model = MonthViewModel{date(2026, 1, 31)};
+    expect(model.set_part(Part::Month, 2).error == 380 &&
+               model.set_part(Part::Month, 13).error == 380 &&
+               model.set_part(Part::Day, 0).error == 380 &&
+               model.set_part(Part::Year, 1752).error == 380 &&
+               model.set_part(Part::Year, 1753).valid(),
+           "parts that make no date are error 380");
 
     // The range.
     model = MonthViewModel{day};
-    expect(!model.set_min(day + 1).valid || model.min() == day + 1,
-           "Min above Value moves Value");
-    expect(model.value() == day + 1, "Value is brought up to Min");
-    expect(!model.set_max(day).valid, "Max below Min is invalid");
-    expect(model.set_max(day + 5).valid, "Max above Value");
-    expect(!model.set_value(day + 6).valid, "Value above Max is invalid");
-    expect(!model.set_value(day).valid, "Value below Min is invalid");
+    expect(model.set_min(date(2026, 3, 16) + 0.25).valid() &&
+               model.value_serial() == date(2026, 3, 16) + 0.25,
+           "MinDate brings Value up");
+    expect(model.set_value(date(2026, 3, 16)).valid(), "the day of MinDate");
+    expect(model.set_max(date(2026, 3, 15)).error == 35774 &&
+               model.set_max(date(2026, 3, 22)).valid() &&
+               model.set_min(date(2026, 4, 1)).error == 35775 &&
+               model.set_min(date(1700, 1, 1)).error == 35772,
+           "the errors of MinDate and MaxDate");
+    expect(model.set_value(date(2026, 3, 10)).error == 35773 &&
+               model.set_value(date(2026, 3, 30)).error == 35778 &&
+               model.set_part(Part::Day, 10).error == 35773 &&
+               model.set_part(Part::Day, 30).error == 380 &&
+               model.set_part(Part::Month, 2).error == 35773 &&
+               model.set_part(Part::Year, 2020).error == 380 &&
+               model.set_week(1).error == 35773 &&
+               model.set_week(20).error == 35782 &&
+               model.set_weekday(1).error == 35773,
+           "the errors of a Value out of the range");
 
-    // The selection without MultiSelect is one date.
+    // The selection without MultiSelect is Value alone.
     model = MonthViewModel{day};
-    expect(model.set_sel_end(day + 3).valid && model.sel_start() == day + 3 &&
-               model.sel_end() == day + 3,
-           "SelEnd selects one date without MultiSelect");
+    expect(model.set_sel_start(day).error == 35786 &&
+               model.set_sel_end(day).error == 35785 &&
+               model.max_sel_count_error(3) == 35784 &&
+               model.max_sel_count_error(0) == 380,
+           "SelStart, SelEnd and MaxSelCount need MultiSelect");
 
-    // MultiSelect with MaxSelCount 3.
-    model = MonthViewModel{day};
-    expect(MonthViewModel::max_sel_count_error(0, true) == 380 &&
-               MonthViewModel::max_sel_count_error(-1, false) == 380 &&
-               MonthViewModel::max_sel_count_error(3, false) == 35784 &&
-               MonthViewModel::max_sel_count_error(3, true) == 0,
-           "MaxSelCount is at least 1 and needs MultiSelect");
+    // MultiSelect with MaxSelCount 7.
     model.set_multi_select(true);
-    model.set_max_sel_count(3);
-    expect(model.set_sel_end(day + 2).valid && model.sel_start() == day &&
-               model.sel_end() == day + 2,
+    expect(model.set_sel_end(day + 2).valid() && selects(model, day, day + 2),
            "a selection of three days");
-    expect(!model.set_sel_end(day + 3).valid, "four days are too many");
-    expect(model.set_sel_start(day + 5).valid && model.sel_end() == day + 5,
-           "a new start leaves a one-day selection");
-    expect(model.set_sel_end(day + 1).valid && model.sel_start() == day + 1,
-           "an end before the start moves the start");
+    expect(model.set_sel_start(day - 4).valid() &&
+               selects(model, day - 4, day + 2),
+           "seven days");
+    expect(model.set_sel_start(day - 5).error == 35770 &&
+               model.set_sel_end(day + 3).error == 35770 &&
+               model.max_sel_count_error(3) == 35770 &&
+               model.max_sel_count_error(7) == 0,
+           "eight days are too many");
+    expect(model.set_sel_start(day + 4).valid() &&
+               selects(model, day + 4, day + 4),
+           "a start after the end leaves one day");
+    expect(
+        model.set_sel_end(day - 3).valid() && selects(model, day - 3, day - 3),
+        "an end before the start too");
+    expect(model.set_part(Part::Day, 3).error == 35779 &&
+               model.set_part(Part::Month, 3).error == 35781 &&
+               model.set_part(Part::Year, 2025).error == 35783 &&
+               model.set_weekday(2).error == 35779 &&
+               model.set_week(9).error == 35783 &&
+               model.set_part(Part::Day, 0).error == 380,
+           "the parts need MultiSelect to be False");
+    expect(model.set_sel_end(day).valid(), "a range again");
+    model.set_multi_select(false);
+    expect(selects(model, day - 3, day - 3),
+           "without MultiSelect the first day stays");
 
-    // The user's selection: checked here, applied after SelChange.
+    // The user's selection.
     model = MonthViewModel{day};
-    auto picked = model.select(day + 2, day + 4);
-    expect(picked.accepted && picked.start == day + 2 && picked.end == day + 2,
+    auto picked = model.select(whole + 2, whole + 4);
+    expect(picked.accepted && picked.start == whole + 2 &&
+               picked.end == whole + 2 && picked.changed,
            "without MultiSelect the user selects one date");
-    expect(picked.changed, "a different date is a change");
-    picked = model.select(day, day);
+    picked = model.select(whole, whole);
     expect(picked.accepted && !picked.changed, "the same date is no change");
     model.set_multi_select(true);
-    picked = model.select(day + 4, day + 2);
-    expect(picked.accepted && picked.start == day + 2 && picked.end == day + 4,
+    picked = model.select(whole + 4, whole + 2);
+    expect(picked.start == whole + 2 && picked.end == whole + 4,
            "a backwards selection is turned round");
-    picked = model.select(day, day + 7);
-    expect(!picked.accepted, "more than MaxSelCount days is refused");
-    model.apply(model.select(day + 2, day + 4));
-    expect(model.value() == day + 2 && model.sel_end() == day + 4,
-           "apply keeps the selection");
+    expect(!model.select(whole, whole + 7).accepted,
+           "more than MaxSelCount days is refused");
     expect(!model.select(model.max() + 1, model.max() + 1).accepted,
            "a date outside the range is refused");
+    model.apply(picked);
+    expect(model.value() == whole + 2 && selects(model, day + 2, day + 4),
+           "apply keeps the selection");
+    // A title button: the same day of the nearest month shown.
+    model = MonthViewModel{date(2027, 7, 5)};
+    model.set_months(3);
+    model.restore_view(MonthViewModel::month_of(model.value()), 3);
+    model.apply(model.scroll(2027 * 12 + 3));
+    expect(model.value() == calendar::serial(2027, 6, 5) &&
+               model.first_visible() == calendar::serial(2027, 3, 28),
+           "three months back, to the last of them");
+    model = MonthViewModel{date(2026, 1, 31)};
+    model.apply(model.scroll(2026 * 12 + 1));
+    expect(model.value() == calendar::serial(2026, 2, 28),
+           "no 31 February when the user scrolls");
 
     // Bold days.
     DayBold bold;
-    bold.set(day, true);
-    expect(bold.is_bold(day) && !bold.is_bold(day + 1), "a bold day");
+    bold.set(whole, true);
+    expect(bold.is_bold(whole) && !bold.is_bold(whole + 1), "a bold day");
     const DayBold before = bold;
-    bold.set(day, false);
-    expect(!bold.is_bold(day) && !(bold == before), "a day made plain");
+    bold.set(whole, false);
+    expect(!bold.is_bold(whole) && !(bold == before), "a day made plain");
 
     if (failures == 0) {
         std::printf("monthview: the model behaves\n");

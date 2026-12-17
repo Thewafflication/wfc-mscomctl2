@@ -12,7 +12,7 @@
 \def\TCID{TC-0010}
 \def\TCTitle{Corpus 214: MonthView value, range, selection, visible days and events}
 \def\TCPurpose{%
-  Verify the MonthView through a form: the default Value and its parts, setting Month and Day, error 380 for a bad day, range and MinDate and MaxDate, StartOfWeek and VisibleDays, DayBold, MultiSelect with MaxSelCount, and the events SelChange (with Cancel), DateClick and DateDblClick.}
+  Verify the MonthView through a form: the default Value and its parts, setting Month and Day, error 380 for a bad day, the errors of the range and of MinDate and MaxDate, StartOfWeek and VisibleDays, DayBold, MultiSelect with MaxSelCount, and the events SelChange (with Cancel), DateClick and DateDblClick.}
 \def\TCPriority{\TCPriorityHigh}
 
 \def\TCRequirementRef{REQ-0003}
@@ -40,7 +40,7 @@
     \item Compare the Immediate-window output with \texttt{214-mscomctl2-monthview.debug} and standard output with the empty \texttt{214-mscomctl2-monthview.expected}.
   \end{enumerate}}
 \def\TCExpectedResult{%
-  Errors 380 for the day 30 of February, the range, the index of VisibleDays and a selection longer than MaxSelCount; the events arrive in the order SelChange, DateClick, and for a double click also DateDblClick; the click on 2027-07-04 is cancelled in SelChange, so Value stays 2027-06-20 when DateClick runs. Both outputs equal the stored files.}
+  Error 380 for April from the 31st, the day 31 of April and the index of VisibleDays; 35778 for a Value after MaxDate; 35774 for a MaxDate below MinDate; 35770 for a selection longer than MaxSelCount. The events arrive in the order SelChange, DateClick, and for a double click also DateDblClick; the click on 2027-07-04 is cancelled in SelChange, which takes effect only after DateClick, so DateClick still reads 2027-07-04 in Value. Both outputs equal the stored files.}
 \def\TCPostConditions{%
   No files are written; the interpreter's windows are closed by the script.}
 

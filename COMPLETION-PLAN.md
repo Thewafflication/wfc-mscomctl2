@@ -62,8 +62,9 @@ variance; the milestone status and remaining work are recorded.
 - [x] **M3.1** Implement flat FlatScrollBar drawing and several MonthView
   months.
 - [ ] **M3.2** Close remaining buddy, callback, animation and input gaps
-  established by probes. The buddy and callback gaps are closed; MonthView's
-  selection errors and the range of `GetDayBold` are known to differ.
+  established by probes. The buddy and callback gaps are closed, and so are
+  MonthView's selection errors, the range of `GetDayBold` and its events (WFC's
+  `control-probe-9`); Animation is open.
 - [ ] **M3.3** Validate each increment through its requirement, WFC corpus and
   GUI fixtures.
 

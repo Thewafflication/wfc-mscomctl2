@@ -29,7 +29,7 @@
   Not applicable.}
 
 \def\TCInputData{%
-  The dates 1899-12-30 (serial 0), 2000-01-01 (36526, a Saturday), 2024-02-29, 2026-11-07 and 2024-05-15; first days of the week 1, 2, 9 and 0x10002; MaxSelCount 3.}
+  The dates 1899-12-30 (serial 0), 2000-01-01 (36526, a Saturday), 2024-02-29, 2026-11-07 and 2024-05-15; first days of the week 1, 2, 9 and 0x10002; MaxSelCount 3; the dates of WFC's \texttt{control-probe-9}.}
 \def\TCInitialState{%
   No output of an earlier run is used. CTest test name: \texttt{TC-0004-monthview-model}; when another project mounts the library the name is prefixed with \texttt{wfc-mscomctl2-}.}
 
@@ -37,10 +37,11 @@
   \begin{enumerate}
     \item Run \texttt{mscomctl2\_monthview\_test} through CTest.
     \item Check the serials and weekdays, the leap years 1900 and 2000, and the week numbers 52, 1, 1 and 44.
-    \item Check VisibleDays 1 and 42 from Sunday and from Monday, and that 0 and 43 are refused; flag bits above the first day are dropped and a bad first day is Sunday.
-    \item Check Day 31, Month 2 (the day returns to 29), Day 30 in February, Month 13 and Year 1600.
-    \item Check MinDate and MaxDate moving Value and refusing dates outside the range.
-    \item Check the selection: SelEnd without MultiSelect, a selection of three days, four days refused, a new SelStart, an end before the start, and the user's selection (one date, the same date, a backwards range, more than MaxSelCount, a date outside the range, apply).
+    \item Check VisibleDays 1 and 42 from Sunday and from Monday, that 0 and 43 are refused, and that a day of the month before is always shown; flag bits above the first day are dropped and a bad first day is Sunday.
+    \item Check Day 31, Month 2 from the 31st (error 380, the day stays), Day 30 in February, Month 13 and Year 1600, and the errors of the parts with MultiSelect.
+    \item Check MinDate and MaxDate moving Value and refusing dates outside the range, each with its error number.
+    \item Check the selection: SelEnd without MultiSelect, a selection of three days, four days refused, a new SelStart, an end before the start, a MaxSelCount below the selected days, and the user's selection (one date, the same date, a backwards range, more than MaxSelCount, a date outside the range, apply).
+    \item Check several months: the first month shown, the number of days, and the dates after a title button.
     \item Check that a bold day can be set and made plain.
   \end{enumerate}}
 \def\TCExpectedResult{%

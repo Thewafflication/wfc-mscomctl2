@@ -43,6 +43,9 @@ requirement:
 - [x] MonthView `GetDayBold` (corpus 218).
 - [x] MonthView `HitTest`, `ComputeControlSize` (corpus 220).
 - [x] MonthView several months (`MonthRows`, `MonthColumns`).
+- [x] MonthView as measured with Visual Basic 6 (WFC's `control-probe-9`): the
+      errors of dates and ranges, the days shown, when `GetDayBold` is asked,
+      and the events of clicks, drags, keys and the title buttons.
 - [x] The errors measured with Visual Basic 6: `MaxSelCount` (380, and 35784
       without `MultiSelect`), `Orientation` of UpDown and `Center` and
       `BackStyle` of Animation (382).
