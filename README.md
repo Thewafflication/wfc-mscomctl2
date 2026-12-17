@@ -11,10 +11,14 @@ reports the reference errors for runtime `Orientation` writes and
 buddy properties without a control container.
 On a form the arrows, the buddy and the callback fields of DTPicker follow
 Visual Basic 6 in 193 of 194 measured answers (`control-probe-8` of WFC).
-MonthView does so in 284 of 286 (`control-probe-9`): the error numbers of its
+MonthView does so in 289 of 291 (`control-probe-9`): the error numbers of its
 dates and ranges, the months it shows, `GetDayBold`, `HitTest` in the units of
 the form, and the order of `SelChange`, `DateClick` and `DateDblClick` for
 clicks, drags, keys and the title buttons. Through COM it has the same errors.
+Animation does so in 123 of 131 (`control-probe-10`): the errors of `Open`,
+`Play` and `Stop`, the frames it plays, `AutoPlay`, `BackColor` and the clicks of
+every mouse button. The other eight are how the control looks after its first
+`Close`.
 The year-boundary fixture matched all 220 recorded Microsoft observations.
 See the [reference comparison](evidence/monthview-year-boundary/README.md).
 

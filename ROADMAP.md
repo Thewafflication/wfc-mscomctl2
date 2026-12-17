@@ -56,6 +56,8 @@ requirement:
 - [x] Calendar colours of MonthView and DTPicker (corpus 221).
 - [x] Animation (Open, Play, Stop, Close, AutoPlay, Center; AVI files; REQ-0005,
       corpus 217, `examples/animation`).
+- [x] Animation as measured with Visual Basic 6 (WFC's `control-probe-10`): the
+      errors, the frames `Play` shows, `AutoPlay`, `BackColor` and the clicks.
 - [x] `DllGetClassObject` returns a class factory; its objects are late-bound
       (IDispatch) controls built from the member table, without the WFC
       evaluator (`include/wfc/ocx/class_factory.hpp`, tested by
@@ -90,8 +92,8 @@ requirement:
       the intrinsic HScrollBar and VScrollBar as well; the COM object keeps
       the properties and raises `Change`. Tested by `scrollbar_test` and
       through COM.
-- [ ] Animation behaviour (it is the system animation host; nothing to move
-      yet), then wfc-mscomctl, wfc-comdlg32 and wfc-mswinsck.
+- [ ] Animation behaviour (a COM object has no window to play in; its errors
+      could move), then wfc-mscomctl, wfc-comdlg32 and wfc-mswinsck.
 
 ## 0.8: Microsoft ids verified
 

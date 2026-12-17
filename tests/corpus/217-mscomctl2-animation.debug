@@ -3,9 +3,9 @@ TrueTrue 0
 open 0 
 play 0 
 closed 0 
-playclosed 0 
+playclosed 35755 
 missing 53 File not found
-text 5 Invalid procedure call or argument
+text 35752 Unable to open AVI file
 auto 0 
 center 382 False
 backstyle 382  0 

@@ -12,7 +12,7 @@
 \def\TCID{TC-0012}
 \def\TCTitle{Corpus 217: Animation defaults, Open errors, Play, Stop, Close and events}
 \def\TCPurpose{%
-  Verify the Animation control through a form: the defaults, Open of a clip, Play with and without arguments, Stop and Close, the errors 53 for a missing file and 5 for a file that is not an AVI file, AutoPlay, Center, BackStyle, and the events Click and DblClick.}
+  Verify the Animation control through a form: the defaults, Open of a clip, Play with and without arguments, Stop and Close, the errors 53 for a missing file, 35752 for a file that is not an AVI file and 35755 for Play without a clip, AutoPlay, Center, BackStyle, and the events Click and DblClick.}
 \def\TCPriority{\TCPriorityHigh}
 
 \def\TCRequirementRef{REQ-0005}
@@ -40,7 +40,7 @@
     \item Compare the Immediate-window output with \texttt{217-mscomctl2-animation.debug} and standard output with the empty \texttt{217-mscomctl2-animation.expected}.
   \end{enumerate}}
 \def\TCExpectedResult{%
-  Open of the clip, Play, Stop and Close give error 0, Play on a closed control gives 0, the missing file gives 53 (File not found), the text file gives 5 (Invalid procedure call or argument); the clicks print \texttt{click1}, \texttt{click1}, \texttt{dblclick1} and \texttt{click2}. Both outputs equal the stored files.}
+  Open of the clip, Play, Stop and Close give error 0, Play on a closed control gives 35755, the missing file gives 53 (File not found), the text file gives 35752 (Unable to open AVI file); the clicks print \texttt{click1}, \texttt{click1}, \texttt{dblclick1} and \texttt{click2}. Both outputs equal the stored files.}
 \def\TCPostConditions{%
   No files are written; the interpreter's windows are closed by the script.}
 

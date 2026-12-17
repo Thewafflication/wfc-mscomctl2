@@ -93,7 +93,7 @@ the appearance is not)
 
 A title button that reaches `MaxDate` gives the original dates after it, and
 `SelChange` again with every click; WFC selects `MaxDate` and raises `SelChange`
-once. These are the two lines of 286 where WFC differs from `control-probe-9`. A
+once. These are the two lines of 291 where WFC differs from `control-probe-9`. A
 new `Font` gives the control its size only with the
 next property that does.
 
@@ -116,7 +116,7 @@ Method: automated test, and demonstration through the example.
 - [TC-0006](../tests/tc-0006-dll.tex): a MonthView made through COM in the
   shared build. The week property types and rejected writes use the archived
   WFC `evidence/reference/control-probe-2/vb6-reference.txt`.
-- `TC-MP0010-control-probe-9-interpret` and `-native` of WFC: 286 answers of
+- `TC-MP0010-control-probe-9-interpret` and `-native` of WFC: 291 answers of
   Visual Basic 6 about the dates, the errors, the months, `GetDayBold`,
   `HitTest`, clicks, drags, `Cancel`, the title buttons and the keys.
 - [Year-boundary reference probe](../evidence/monthview-year-boundary/README.md):

@@ -1555,39 +1555,138 @@ void dtpicker_snapshot(ControlObject& self, ui::CommonSnapshot& snapshot) {
 // ----- Animation
 // -----------------------------------------------------------------
 //
-// Plays a silent AVI clip. Open(file) loads it (53 when the file does not
-// exist, 5 when it is not an AVI file); with AutoPlay it starts at once.
-// Play(RepeatCount, StartFrame, EndFrame) starts it (RepeatCount -1, the
+// Plays a silent AVI clip. Open(file) loads it and with AutoPlay starts it at
+// once. Play(RepeatCount, StartFrame, EndFrame) starts it (RepeatCount -1, the
 // default, repeats for ever; frames count from 0 and EndFrame -1 is the last),
 // Stop halts it and Close unloads the file. Click and DblClick are the
-// ordinary mouse events. Center and BackStyle only change how the clip is
-// drawn. The behaviour follows the documented control; there is no reference
-// probe.
+// ordinary mouse events. Measured with VB6: evidence/reference/
+// control-probe-10 of WFC.
 
 namespace {
 
-// 0 when `path` is an existing file that starts like an AVI file, else the
-// error to raise.
+constexpr Integer kVideoNotOpened = 35752;  // cc2ErrorOpeningVideo
+constexpr Integer kNoVideo = 35755;         // cc2VideoNotOpen
+constexpr Integer kStopWithAutoPlay = 35759;
+
+[[nodiscard]] NativeFailure animation_failure(const Integer number) {
+    switch (number) {
+        case 13:
+            return {13, "Type mismatch"};
+        case 52:
+            return {52, "Bad file name or number"};
+        case 53:
+            return {53, "File not found"};
+        case 380:
+            return {380, "Invalid property value"};
+        case kVideoNotOpened:
+            return {kVideoNotOpened, "Unable to open AVI file"};
+        case kNoVideo:
+            return {kNoVideo, "Must open AVI file first"};
+        default:
+            return {kStopWithAutoPlay,
+                    "Stop method does not effect AutoPlay property"};
+    }
+}
+
+// 0 when `path` is an AVI file with pictures the control can show (plain or
+// run-length encoded ones), else the error to raise.
 [[nodiscard]] Integer animation_check(const std::string& path) {
+    if (path.empty()) {
+        return 52;
+    }
     std::ifstream file(path, std::ios::binary);
     if (!file.good()) {
         return 53;
     }
-    char head[12] = {};
-    file.read(head, sizeof(head));
-    if (file.gcount() < 12 || std::memcmp(head, "RIFF", 4) != 0 ||
-        std::memcmp(head + 8, "AVI ", 4) != 0) {
-        return 5;
+    // The headers stand before the frames, which the list "movi" starts.
+    std::string head(std::size_t{1} << 16U, '\0');
+    file.read(head.data(), static_cast<std::streamsize>(head.size()));
+    head.resize(static_cast<std::size_t>(file.gcount()));
+    if (head.size() < 12 || head.rfind("RIFF", 0) != 0 || head.compare(8, 4, "AVI ") != 0 ||
+        head.find("movi") == std::string::npos) {
+        return kVideoNotOpened;
     }
-    return 0;
+    // The format of the pictures follows the header of their stream: the
+    // compression is the fifth number of the BITMAPINFOHEADER.
+    const std::size_t stream = head.find("vids");
+    const std::size_t format = stream == std::string::npos
+                                   ? std::string::npos
+                                   : head.find("strf", stream);
+    if (format == std::string::npos || format + 28 > head.size()) {
+        return kVideoNotOpened;
+    }
+    const std::string compression = head.substr(format + 24, 4);
+    return compression == std::string(4, '\0') ||
+                   compression == std::string("\1\0\0\0", 4) ||
+                   compression == "RLE " || compression == "mrle"
+               ? 0
+               : kVideoNotOpened;
 }
 
-void animation_host(Interpreter& in, ControlObject& self,
+// False when the control refused to open the file.
+bool animation_host(Interpreter& in, ControlObject& self,
                     const std::string& action, const std::string& path,
                     const long repeat, const long first, const long last) {
-    if (self.window != ui::kNoWindow) {
-        FormSupport::runtime(in).host->animate(self.window, action, path,
-                                               repeat, first, last);
+    return self.window == ui::kNoWindow ||
+           FormSupport::runtime(in).host->animate(self.window, action, path,
+                                                  repeat, first, last);
+}
+
+void animation_unload(Interpreter& in, ControlObject& self) {
+    self.values["_playing"] = Value{false};
+    if (self.values.erase("_file") != 0) {
+        animation_host(in, self, "close", "", 0, 0, 0);
+    }
+}
+
+void animation_start(Interpreter& in, ControlObject& self, const long repeat,
+                     const long first, const long last) {
+    self.values["_playing"] = Value{true};
+    animation_host(in, self, "play", "", repeat, first, last);
+}
+
+// An argument of Play as a whole number that is not below `least`.
+[[nodiscard]] bool animation_number(Interpreter& in,
+                                    const std::vector<CallArgument>& arguments,
+                                    const std::size_t at, const long least,
+                                    long& number, NativeFailure& failure) {
+    if (at >= arguments.size() || arguments[at].omitted) {
+        return true;
+    }
+    Value converted = arguments[at].value;
+    if (std::holds_alternative<Null>(converted)) {
+        failure = animation_failure(13);
+        return false;
+    }
+    if (std::holds_alternative<Empty>(converted)) {
+        converted = Value{Integer{0}};  // an Empty variant is not left out
+    }
+    if (!coerce_property(in, converted, "Long", failure)) {
+        return false;
+    }
+    number = static_cast<long>(as_double(converted));
+    if (number < least) {
+        failure = animation_failure(380);
+        return false;
+    }
+    return true;
+}
+
+void animation_open(Interpreter& in, ControlObject& self,
+                    const std::string& path, NativeFailure& failure) {
+    // The clip it had is gone even when the new one does not open.
+    animation_unload(in, self);
+    if (const Integer problem = animation_check(path); problem != 0) {
+        failure = animation_failure(problem);
+        return;
+    }
+    if (!animation_host(in, self, "open", path, 0, 0, 0)) {
+        failure = animation_failure(kVideoNotOpened);
+        return;
+    }
+    self.values["_file"] = Value{path};
+    if (property_flag(self, "autoplay")) {
+        animation_start(in, self, -1, 0, -1);
     }
 }
 
@@ -1598,48 +1697,65 @@ void animation_host(Interpreter& in, ControlObject& self,
                                  const std::string& member,
                                  std::vector<CallArgument>& arguments,
                                  Value& result, NativeFailure& failure) {
+    if (member != "open" && member != "play" && member != "stop" &&
+        member != "close") {
+        return false;
+    }
+    result = Value{Empty{}};
+    const bool loaded = self.values.contains("_file");
     if (member == "open") {
-        const std::string path = arguments.empty()
-                                     ? std::string{}
-                                     : FormSupport::text_of(arguments[0].value);
-        result = Value{Empty{}};
-        if (const Integer problem = animation_check(path); problem != 0) {
-            failure = NativeFailure{
-                problem, problem == 53 ? "File not found"
-                                       : "Invalid procedure call or argument"};
+        animation_open(in, self,
+                       arguments.empty()
+                           ? std::string{}
+                           : FormSupport::text_of(arguments[0].value),
+                       failure);
+    } else if (member == "close") {
+        animation_unload(in, self);
+    } else if (member == "play") {
+        if (!loaded) {
+            failure = animation_failure(kNoVideo);
             return true;
         }
-        self.values["_file"] = Value{path};
-        self.values["_playing"] = Value{false};
-        animation_host(in, self, "open", path, 0, 0, 0);
-        if (property_flag(self, "autoplay")) {
-            self.values["_playing"] = Value{true};
-            animation_host(in, self, "play", path, -1, 0, -1);
+        long repeat = -1;
+        long first = 0;
+        long last = -1;
+        if (animation_number(in, arguments, 0, -1, repeat, failure) &&
+            animation_number(in, arguments, 1, 0, first, failure) &&
+            animation_number(in, arguments, 2, -1, last, failure)) {
+            animation_start(in, self, repeat, first, last);
         }
+    } else if (loaded) {
+        if (property_flag(self, "autoplay")) {
+            failure = animation_failure(kStopWithAutoPlay);
+            return true;
+        }
+        self.values["_playing"] = Value{false};
+        animation_host(in, self, "stop", "", 0, 0, 0);
+    }
+    return true;
+}
+
+// Another value of AutoPlay starts the clip from its first frame or goes back
+// to that frame. False: the ordinary Property Let still stores the value.
+[[nodiscard]] bool animation_put(Interpreter& in, ControlObject& self,
+                                 const std::string& member, const Value& value,
+                                 NativeFailure& failure) {
+    if (member != "autoplay") {
+        return false;
+    }
+    Value converted = value;
+    if (!coerce_property(in, converted, "Boolean", failure)) {
         return true;
     }
-    if (member == "play" || member == "stop" || member == "close") {
-        result = Value{Empty{}};
-        if (member == "close") {
-            self.values.erase("_file");
+    const bool play = std::get<bool>(converted);
+    if (play != property_flag(self, "autoplay") &&
+        self.values.contains("_file")) {
+        if (play) {
+            animation_start(in, self, -1, 0, -1);
+        } else {
             self.values["_playing"] = Value{false};
-            animation_host(in, self, "close", "", 0, 0, 0);
-        } else if (member == "stop") {
-            self.values["_playing"] = Value{false};
-            animation_host(in, self, "stop", "", 0, 0, 0);
-        } else if (self.values.contains("_file")) {
-            const auto number = [&](const std::size_t at, const long fallback) {
-                return at < arguments.size() && !arguments[at].omitted &&
-                               !std::holds_alternative<Empty>(
-                                   arguments[at].value)
-                           ? static_cast<long>(as_double(arguments[at].value))
-                           : fallback;
-            };
-            self.values["_playing"] = Value{true};
-            animation_host(in, self, "play", "", number(0, -1), number(1, 0),
-                           number(2, -1));
+            animation_host(in, self, "play", "", 1, 0, 0);
         }
-        return true;
     }
     return false;
 }
