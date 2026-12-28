@@ -35,7 +35,7 @@ zero and rejecting negative `Increment` with error 380. Standalone COM now
 follows these rules (TC-0006). TC-0002 also checks that the arrow model stops
 or wraps at the numeric limits. `control-probe-8` in the same folder compares
 194 answers about clicks, buddies and the callback fields of DTPicker; one
-differs (REQ-0004, known limits). `control-probe-9` compares 291 answers of
+differs (REQ-0004, known limits). `control-probe-9` compares 313 answers of
 MonthView about dates, errors, months, bold days, clicks, drags and keys; two
 differ, both about a title button that reaches `MaxDate` (REQ-0003, known
 limits). `control-probe-10` compares 131 answers of Animation about files,

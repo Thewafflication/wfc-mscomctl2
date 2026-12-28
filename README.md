@@ -11,7 +11,7 @@ reports the reference errors for runtime `Orientation` writes and
 buddy properties without a control container.
 On a form the arrows, the buddy and the callback fields of DTPicker follow
 Visual Basic 6 in 193 of 194 measured answers (`control-probe-8` of WFC).
-MonthView does so in 289 of 291 (`control-probe-9`): the error numbers of its
+MonthView does so in 311 of 313 (`control-probe-9`): the error numbers of its
 dates and ranges, the months it shows, `GetDayBold`, `HitTest` in the units of
 the form, and the order of `SelChange`, `DateClick` and `DateDblClick` for
 clicks, drags, keys and the title buttons. Through COM it has the same errors.

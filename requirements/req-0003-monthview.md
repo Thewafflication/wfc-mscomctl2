@@ -57,6 +57,9 @@ the appearance is not)
   on a range or a key. Keys and title buttons raise `SelChange`
   alone; a title button moves the dates by `ScrollRate` months. The mouse also
   raises `Click` and `DblClick`. Nothing set from code raises an event.
+- **Broken-off press.** A press that Windows breaks off, as when a window of
+  another program comes to the front, raises no `MouseUp` and no `Click`, only
+  the `DateClick` of a range. A release without a press raises nothing.
 - **Win32 host.** The control is the system month calendar (`SysMonthCal32`)
   with the range, the selection, `ShowToday`, `ShowWeekNumbers`,
   `MaxSelCount` and `StartOfWeek` of the model; choosing a date runs the same
@@ -93,7 +96,7 @@ the appearance is not)
 
 A title button that reaches `MaxDate` gives the original dates after it, and
 `SelChange` again with every click; WFC selects `MaxDate` and raises `SelChange`
-once. These are the two lines of 291 where WFC differs from `control-probe-9`. A
+once. These are the two lines of 313 where WFC differs from `control-probe-9`. A
 new `Font` gives the control its size only with the
 next property that does.
 
@@ -116,7 +119,7 @@ Method: automated test, and demonstration through the example.
 - [TC-0006](../tests/tc-0006-dll.tex): a MonthView made through COM in the
   shared build. The week property types and rejected writes use the archived
   WFC `evidence/reference/control-probe-2/vb6-reference.txt`.
-- `TC-MP0010-control-probe-9-interpret` and `-native` of WFC: 291 answers of
+- `TC-MP0010-control-probe-9-interpret` and `-native` of WFC: 313 answers of
   Visual Basic 6 about the dates, the errors, the months, `GetDayBold`,
   `HitTest`, clicks, drags, `Cancel`, the title buttons and the keys.
 - [Year-boundary reference probe](../evidence/monthview-year-boundary/README.md):
