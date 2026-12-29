@@ -164,6 +164,9 @@ public:
     virtual HRESULT call(const std::string&, const Index&, VARIANT*, long*) {
         return S_FALSE;
     }
+    // After a refusal: may replace the general source and description in
+    // `exception` (SysReAllocString) by what the original control says.
+    virtual void describe(long, EXCEPINFO&) {}
 };
 
 // Makes the behaviour of the class called `class_name`; null when the class has
@@ -455,7 +458,7 @@ public:
                 const HRESULT handled = behaviour_->put(
                     member, index, parameters->rgvarg[0], &error, &events);
                 if (handled == E_FAIL) {
-                    return detail::fail(exception, error);
+                    return refuse(exception, error);
                 }
                 if (handled == S_OK) {
                     for (const std::string& name : events) {
@@ -480,7 +483,7 @@ public:
                     const HRESULT handled =
                         behaviour_->get(member, index, result, &error);
                     if (handled == E_FAIL) {
-                        return detail::fail(exception, error);
+                        return refuse(exception, error);
                     }
                     if (handled == S_OK) {
                         return S_OK;
@@ -508,7 +511,7 @@ public:
                 const HRESULT handled =
                     behaviour_->call(member, arguments, result, &error);
                 if (handled == E_FAIL && error != 0) {
-                    return detail::fail(exception, error);
+                    return refuse(exception, error);
                 }
                 if (handled != S_FALSE) {
                     return handled;
@@ -520,6 +523,14 @@ public:
     }
 
 private:
+    HRESULT refuse(EXCEPINFO* exception, const long error) {
+        const HRESULT result = detail::fail(exception, error);
+        if (exception != nullptr) {
+            behaviour_->describe(error, *exception);
+        }
+        return result;
+    }
+
     // The dispatch id of WfcInput (outside the ids of the member tables).
     static constexpr DISPID kInputId = 0x7F000001;
 
